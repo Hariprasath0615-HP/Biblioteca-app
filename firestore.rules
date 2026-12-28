@@ -1,0 +1,529 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- HELPER PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasVerifiedEmail(addr) {
+      return request.auth.token.email_verified == true && request.auth.token.email == addr;
+    }
+
+    function isGod() {
+      return isSignedIn() && (
+        hasVerifiedEmail('hariprasath0615@gmail.com') ||
+        exists(/databases/$(database)/documents/god_accounts/$(request.auth.uid))
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        hasVerifiedEmail('hariprasath0615@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/god_accounts/$(request.auth.uid))
+      );
+    }
+
+    function isLibrarian() {
+      return isSignedIn() && (
+        hasVerifiedEmail('hariprasath0615@gmail.com') ||
+        exists(/databases/$(database)/documents/librarians/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/god_accounts/$(request.auth.uid))
+      );
+    }
+
+    function isValidNormalRole(role) {
+      return role in ['STUDENT', 'STAFF', 'LIBRARIAN', 'ADMIN'];
+    }
+
+    function isValidApprovalStatus(status) {
+      return status in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidRarity(rarity) {
+      return rarity in ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'];
+    }
+
+    function isValidStage(stage) {
+      return stage in ['BABY', 'TEEN', 'ADULT'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserUpdateBounds(data) {
+      return isValidNormalRole(data.role) &&
+             isValidApprovalStatus(data.approvalStatus) &&
+             data.get('goldCoins', 0) is int && data.get('goldCoins', 0) >= 0 &&
+             data.get('silverCoins', 0) is int && data.get('silverCoins', 0) >= 0 &&
+             data.get('activeBorrowCount', 0) is int && data.get('activeBorrowCount', 0) >= 0 && data.get('activeBorrowCount', 0) <= 20 &&
+             data.get('fineDueInr', 0) is int && data.get('fineDueInr', 0) >= 0 &&
+             data.get('eggTapCount', 0) is int && data.get('eggTapCount', 0) >= 0 && data.get('eggTapCount', 0) <= 1000 &&
+             data.get('dailyEggTapCount', 0) is int && data.get('dailyEggTapCount', 0) >= 0 && data.get('dailyEggTapCount', 0) <= 20 &&
+             data.get('eggReadingDays', 0) is int && data.get('eggReadingDays', 0) >= 0 && data.get('eggReadingDays', 0) <= 30 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserAccount(data) {
+      return data.authUid is string && data.authUid.size() >= 1 && data.authUid.size() <= 128 &&
+             data.appUid is string && data.appUid.size() >= 4 && data.appUid.size() <= 32 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             isValidUserUpdateBounds(data) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAcademyProfile(data) {
+      return data.authUid is string && data.authUid.size() >= 1 && data.authUid.size() <= 128 &&
+             data.appUid is string && data.appUid.size() >= 4 && data.appUid.size() <= 32 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             isValidNormalRole(data.role) &&
+             isValidApprovalStatus(data.approvalStatus) &&
+             (!('houseId' in data) || (data.houseId is string && data.houseId.size() <= 40)) &&
+             (!('housePoints' in data) || (data.housePoints is int && data.housePoints >= 0)) &&
+             (!('sparringWins' in data) || (data.sparringWins is int && data.sparringWins >= 0)) &&
+             (!('sparringRating' in data) || (data.sparringRating is int && data.sparringRating >= 0)) &&
+             (!('dungeonVictories' in data) || (data.dungeonVictories is int && data.dungeonVictories >= 0)) &&
+             (!('activePetName' in data) || (data.activePetName is string && data.activePetName.size() <= 60)) &&
+             (!('activeCreatureId' in data) || (data.activeCreatureId is int && data.activeCreatureId >= 0)) &&
+             (!('activePetStage' in data) || isValidStage(data.activePetStage)) &&
+             (!('activePetStars' in data) || (data.activePetStars is int && data.activePetStars >= 1 && data.activePetStars <= 5)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOwnedPet(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.creatureId is int && data.creatureId >= 1 && data.creatureId <= 2000 &&
+             data.speciesName is string && data.speciesName.size() >= 1 && data.speciesName.size() <= 80 &&
+             data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40 &&
+             isValidRarity(data.rarity) &&
+             isValidStage(data.stage) &&
+             data.stars is int && data.stars >= 1 && data.stars <= 5 &&
+             data.hp is int && data.hp >= 0 && data.hp <= 100 &&
+             data.power is int && data.power >= 1 && data.power <= 9999 &&
+             data.defence is int && data.defence >= 1 && data.defence <= 9999 &&
+             data.xp is int && data.xp >= 0 &&
+             data.activeCompanion is bool &&
+             (!('energy' in data) || (data.energy is int && data.energy >= 0 && data.energy <= 100)) &&
+             (!('giftOrigin' in data) || (data.giftOrigin is string && data.giftOrigin.size() <= 40)) &&
+             (!('namingAllowed' in data) || data.namingAllowed is bool) &&
+             (!('abilityName' in data) || (data.abilityName is string && data.abilityName.size() <= 60)) &&
+             (!('accessoryId' in data) || (data.accessoryId is string && data.accessoryId.size() <= 60)) &&
+             (!('skinId' in data) || (data.skinId is string && data.skinId.size() <= 60)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBook(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+             data.isbn is string && data.isbn.size() >= 3 && data.isbn.size() <= 40 &&
+             data.department is string && data.department.size() <= 80 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.totalCopies is int && data.totalCopies >= 0 && data.totalCopies <= 500 &&
+             data.availableCopies is int && data.availableCopies >= 0 && data.availableCopies <= data.totalCopies &&
+             (!('reservedCopies' in data) || (data.reservedCopies is int && data.reservedCopies >= 0)) &&
+             (!('borrowedCopies' in data) || (data.borrowedCopies is int && data.borrowedCopies >= 0)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             (!('shelf' in data) || (data.shelf is string && data.shelf.size() <= 40)) &&
+             (!('rack' in data) || (data.rack is string && data.rack.size() <= 40)) &&
+             (!('floor' in data) || (data.floor is string && data.floor.size() <= 40)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBorrowRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 128 &&
+             data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 160 &&
+             data.status in ['REQUESTED', 'APPROVED', 'ISSUED', 'RETURNED', 'REJECTED', 'EXPIRED'] &&
+             (!('copyCode' in data) || (data.copyCode is string && data.copyCode.size() <= 60)) &&
+             (!('fineAmountInr' in data) || (data.fineAmountInr is int && data.fineAmountInr >= 0)) &&
+             (!('finePaid' in data) || data.finePaid is bool) &&
+             (!('milestoneCounted' in data) || data.milestoneCounted is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInboxMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.category is string && data.category.size() <= 50 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.messengerAnimal is string && data.messengerAnimal.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+             data.read is bool &&
+             data.archived is bool &&
+             (!('giftId' in data) || (data.giftId is string && data.giftId.size() <= 128)) &&
+             (!('giftSummary' in data) || (data.giftSummary is string && data.giftSummary.size() <= 240)) &&
+             (!('giftRarity' in data) || isValidRarity(data.giftRarity)) &&
+             (!('giftClaimed' in data) || data.giftClaimed is bool) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGodGift(data) {
+      return data.recipientUserId is string && data.recipientUserId.size() >= 1 && data.recipientUserId.size() <= 128 &&
+             data.recipientAppUid is string && data.recipientAppUid.size() >= 4 && data.recipientAppUid.size() <= 32 &&
+             data.giftType in ['PET', 'CURRENCY', 'GEM', 'CONSUMABLE', 'TREASURE', 'BUNDLE'] &&
+             data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120 &&
+             isValidRarity(data.rarity) &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 999999 &&
+             data.status in ['PENDING', 'CLAIMED', 'REVOKED'] &&
+             (!('personalMessage' in data) || (data.personalMessage is string && data.personalMessage.size() <= 500)) &&
+             (!('petCreatureId' in data) || (data.petCreatureId is int && data.petCreatureId >= 1 && data.petCreatureId <= 2000)) &&
+             (!('petStage' in data) || isValidStage(data.petStage)) &&
+             (!('petStars' in data) || (data.petStars is int && data.petStars >= 1 && data.petStars <= 5)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSparringMatch(data) {
+      return data.challengerUid is string && data.challengerUid.size() <= 128 &&
+             data.opponentUid is string && data.opponentUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() == 2 &&
+             data.status in ['INVITED', 'ACTIVE', 'FINISHED', 'REJECTED'] &&
+             (!('battleLog' in data) || (data.battleLog is list && data.battleLog.size() <= 100)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDungeonRoom(data) {
+      return data.hostUid is string && data.hostUid.size() <= 128 &&
+             data.dungeonId is string && data.dungeonId.size() <= 60 &&
+             data.dungeonName is string && data.dungeonName.size() <= 80 &&
+             data.difficulty is string && data.difficulty.size() <= 30 &&
+             data.monsterName is string && data.monsterName.size() <= 80 &&
+             data.monsterHp is int && data.monsterHp >= 0 &&
+             data.monsterMaxHp is int && data.monsterMaxHp >= 1 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.status in ['WAITING', 'IN_BATTLE', 'VICTORY', 'DEFEAT'] &&
+             (!('battleLog' in data) || (data.battleLog is list && data.battleLog.size() <= 150)) &&
+             (!('rewardClaimedUids' in data) || (data.rewardClaimedUids is list && data.rewardClaimedUids.size() <= 4)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ROLE MARKER COLLECTIONS ---
+    match /god_accounts/{userId} {
+      allow get: if isOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isOwner(userId) || isLibrarian() || isAdmin();
+      allow list: if isLibrarian() || isAdmin();
+      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+    }
+
+    match /librarians/{userId} {
+      allow get: if isOwner(userId) || isLibrarian() || isAdmin();
+      allow list: if isLibrarian() || isAdmin();
+      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+    }
+
+    // --- SECRET GOD AUDIT LOGS (Hidden from Admin & Normal Users) ---
+    match /god_audit_logs/{logId} {
+      allow get, list, create: if isGod();
+      allow update, delete: if false;
+    }
+
+    // --- GOD GIFTS ---
+    match /god_gifts/{giftId} {
+      allow get: if isValidId(giftId) && (isGod() || (isSignedIn() && existing().recipientUserId == request.auth.uid));
+      allow list: if isGod() || (isSignedIn() && existing().recipientUserId == request.auth.uid);
+      allow create: if isValidId(giftId) && isGod() && isValidGodGift(incoming());
+      allow update: if isValidId(giftId) && isValidGodGift(incoming()) && (
+        isGod() ||
+        (isSignedIn() &&
+         existing().recipientUserId == request.auth.uid &&
+         existing().status == 'PENDING' &&
+         incoming().status == 'CLAIMED' &&
+         incoming().recipientUserId == existing().recipientUserId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedAt', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    // --- USER ACCOUNTS & SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isLibrarian() || isAdmin() || isGod());
+      allow list: if isLibrarian() || isAdmin() || isGod();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().authUid == request.auth.uid &&
+                       incoming().keys().hasAll(['authUid', 'appUid', 'email', 'displayName', 'role', 'approvalStatus', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming()) &&
+                       (
+                         (incoming().role == 'STUDENT' &&
+                          incoming().approvalStatus == 'PENDING' &&
+                          (!('houseId' in incoming()) || incoming().houseId == '') &&
+                          (!('goldCoins' in incoming()) || incoming().goldCoins == 0) &&
+                          (!('silverCoins' in incoming()) || incoming().silverCoins == 0) &&
+                          (!('eggHatched' in incoming()) || incoming().eggHatched == false)) ||
+                         isGod()
+                       );
+
+      allow update: if isValidId(userId) &&
+                       isValidUserUpdateBounds(incoming()) &&
+                       incoming().authUid == existing().authUid &&
+                       incoming().appUid == existing().appUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().approvalStatus == existing().approvalStatus &&
+                          incoming().get('houseId', '') == existing().get('houseId', '') &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'displayName', 'department', 'collegeId', 'goldCoins', 'silverCoins', 'gems', 'inventory',
+                            'hasInitialEgg', 'eggHatched', 'eggTapCount', 'dailyEggTapCount', 'eggTapDays', 'lastEggTapDay',
+                            'eggReadingDays', 'lastReadingDay', 'dailyStreak', 'lastDailyClaimDay',
+                            'sparringWins', 'sparringLosses', 'sparringRating', 'dailySparCount', 'lastSparDay',
+                            'dungeonVictories', 'housePoints', 'avatarId', 'avatarFrame', 'activeBorrowCount',
+                            'fineDueInr', 'finePaidInr', 'updatedAt'
+                          ])) ||
+                         (isGod()) ||
+                         (isAdmin() &&
+                          existing().email != 'hariprasath0615@gmail.com' &&
+                          !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'housePoints', 'displayName', 'department', 'hasInitialEgg', 'updatedAt'])) ||
+                         (isLibrarian() &&
+                          existing().email != 'hariprasath0615@gmail.com' &&
+                          !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'hasInitialEgg', 'housePoints', 'inventory', 'silverCoins', 'lastBookIssuedAt', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(userId) && isGod();
+
+      match /pets/{petId} {
+        allow get, list: if isOwner(userId) || isGod();
+
+        allow create: if isValidId(petId) &&
+                         isValidOwnedPet(incoming()) &&
+                         incoming().userId == userId &&
+                         (
+                           isGod() ||
+                           (isOwner(userId) && petId == 'starter_pet' && !exists(/databases/$(database)/documents/users/$(userId)/pets/starter_pet)) ||
+                           (isOwner(userId) &&
+                            'giftId' in incoming() &&
+                            incoming().giftId is string &&
+                            isValidId(incoming().giftId) &&
+                            incoming().giftOrigin == 'GOD' &&
+                            exists(/databases/$(database)/documents/god_gifts/$(incoming().giftId)) &&
+                            get(/databases/$(database)/documents/god_gifts/$(incoming().giftId)).data.recipientUserId == userId &&
+                            get(/databases/$(database)/documents/god_gifts/$(incoming().giftId)).data.status == 'PENDING' &&
+                            get(/databases/$(database)/documents/god_gifts/$(incoming().giftId)).data.giftType == 'PET')
+                         );
+
+        allow update: if isValidId(petId) &&
+                         isValidOwnedPet(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isGod() ||
+                           (isOwner(userId) &&
+                            incoming().creatureId == existing().creatureId &&
+                            incoming().rarity == existing().rarity &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'nickname', 'stage', 'stars', 'hp', 'energy', 'power', 'defence', 'xp',
+                              'activeCompanion', 'accessoryId', 'skinId', 'lastHpCalcAt', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isValidId(petId) && isGod();
+      }
+
+      match /inbox/{messageId} {
+        allow get, list: if isOwner(userId) || isGod();
+        allow create: if isValidId(messageId) &&
+                         isValidInboxMessage(incoming()) &&
+                         incoming().userId == userId &&
+                         (isOwner(userId) || isLibrarian() || isAdmin() || isGod());
+        allow update: if isValidId(messageId) &&
+                         isValidInboxMessage(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isGod() ||
+                           (isOwner(userId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'archived', 'giftClaimed']))
+                         );
+        allow delete: if isValidId(messageId) && (isOwner(userId) || isGod());
+      }
+    }
+
+    // --- PUBLIC NON-PII ACADEMY PROFILES ---
+    match /academy_profiles/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isValidId(userId) && isValidAcademyProfile(incoming()) && (
+        isGod() ||
+        (isOwner(userId) && incoming().role == 'STUDENT' && incoming().approvalStatus == 'PENDING')
+      );
+      allow update: if isValidId(userId) && isValidAcademyProfile(incoming()) && (
+        isGod() ||
+        ((isLibrarian() || isAdmin()) && !exists(/databases/$(database)/documents/god_accounts/$(userId))) ||
+        (isOwner(userId) && incoming().role == existing().role)
+      );
+      allow delete: if isValidId(userId) && isGod();
+    }
+
+    // --- LIBRARY CATALOGUE & BORROWING ---
+    match /books/{bookId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(bookId) && (isLibrarian() || isAdmin() || isGod()) && isValidBook(incoming());
+      allow delete: if isValidId(bookId) && (isLibrarian() || isAdmin() || isGod());
+    }
+
+    match /borrow_records/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (existing().userId == request.auth.uid || isLibrarian() || isAdmin() || isGod());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isLibrarian() || isAdmin() || isGod());
+      allow create: if isValidId(recordId) && isSignedIn() && isValidBorrowRecord(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'REQUESTED';
+      allow update: if isValidId(recordId) && isValidBorrowRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isLibrarian() || isAdmin() || isGod() ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'REQUESTED' &&
+                          incoming().status == 'EXPIRED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+      allow delete: if isValidId(recordId) && isGod();
+    }
+
+    match /book_waitlist/{waitId} {
+      allow get, list: if isSignedIn() && (existing().userId == request.auth.uid || isLibrarian() || isAdmin() || isGod());
+      allow create: if isValidId(waitId) && isSignedIn() && incoming().userId == request.auth.uid;
+      allow delete: if isValidId(waitId) && isSignedIn() && (existing().userId == request.auth.uid || isLibrarian() || isAdmin() || isGod());
+    }
+
+    // --- HOUSES, ANNOUNCEMENTS, ASSIGNMENTS, CALENDAR, CONFIG ---
+    match /houses/{houseId} {
+      allow get, list: if isSignedIn();
+      allow create: if isValidId(houseId) && isSignedIn() && (
+        isAdmin() || isLibrarian() || isGod() ||
+        (houseId in ['embercrest', 'thornvale', 'aetherwing', 'goldenshade'] &&
+         !exists(/databases/$(database)/documents/houses/$(houseId)))
+      );
+      allow update: if isValidId(houseId) && isSignedIn() && (
+        isAdmin() || isLibrarian() || isGod() ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['totalPoints', 'weeklyPoints', 'monthlyPoints', 'updatedAt']) &&
+         incoming().totalPoints >= existing().totalPoints)
+      );
+      allow delete: if isValidId(houseId) && isGod();
+    }
+
+    match /announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isValidId(announcementId) && (isLibrarian() || isAdmin() || isGod());
+    }
+
+    match /assignments/{assignmentId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isValidId(assignmentId) && (isAdmin() || isLibrarian() || isGod());
+
+      match /submissions/{submissionId} {
+        allow get, list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin() || isLibrarian() || isGod());
+        allow create: if isValidId(submissionId) && isSignedIn() && incoming().userId == request.auth.uid;
+        allow update: if isValidId(submissionId) && (isAdmin() || isLibrarian() || isGod());
+      }
+    }
+
+    match /calendar_events/{eventId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isValidId(eventId) && (isLibrarian() || isAdmin() || isGod());
+    }
+
+    match /store_items/{itemId} {
+      allow get, list: if isSignedIn();
+      allow create, delete: if isValidId(itemId) && (isAdmin() || isGod());
+      allow update: if isValidId(itemId) && (
+        isAdmin() || isGod() ||
+        (isSignedIn() &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+         incoming().stock >= 0 &&
+         incoming().stock <= existing().stock)
+      );
+    }
+
+    match /app_config/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin() || isGod();
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isLibrarian() || isAdmin() || isGod();
+      allow create: if isValidId(logId) && (isLibrarian() || isAdmin() || isGod());
+      allow update, delete: if false;
+    }
+
+    // --- SPARRING ARENA & COOPERATIVE DUNGEONS ---
+    match /sparring_matches/{matchId} {
+      allow get, list: if isSignedIn() && (request.auth.uid in existing().memberUids || isGod());
+      allow create: if isValidId(matchId) && isSignedIn() && isValidSparringMatch(incoming()) &&
+                       incoming().challengerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'INVITED';
+      allow update: if isValidId(matchId) && isValidSparringMatch(incoming()) && (
+        isGod() ||
+        (isSignedIn() &&
+         request.auth.uid in existing().memberUids &&
+         existing().status in ['INVITED', 'ACTIVE'] &&
+         incoming().challengerUid == existing().challengerUid &&
+         incoming().opponentUid == existing().opponentUid &&
+         incoming().createdAt == existing().createdAt)
+      );
+      allow delete: if isValidId(matchId) && isGod();
+    }
+
+    match /dungeon_rooms/{roomId} {
+      allow get, list: if isSignedIn();
+      allow create: if isValidId(roomId) && isSignedIn() && isValidDungeonRoom(incoming()) &&
+                       incoming().hostUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'WAITING';
+      allow update: if isValidId(roomId) && isValidDungeonRoom(incoming()) && (
+        isGod() ||
+        (isSignedIn() &&
+         incoming().hostUid == existing().hostUid &&
+         incoming().createdAt == existing().createdAt &&
+         (
+           existing().status in ['WAITING', 'IN_BATTLE'] ||
+           (existing().status in ['VICTORY', 'DEFEAT'] &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rewardClaimedUids', 'updatedAt']))
+         ))
+      );
+      allow delete: if isValidId(roomId) && isGod();
+    }
+  }
+}
