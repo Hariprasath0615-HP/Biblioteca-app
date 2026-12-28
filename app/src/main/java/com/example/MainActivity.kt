@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -41,6 +42,7 @@ import com.example.ui.theme.ConditionActive
 import com.example.ui.theme.MutedGold
 import com.example.viewmodel.BiblioticaViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -88,7 +90,34 @@ private fun BiblioticaRootApp(
     onToggleTheme: () -> Unit,
     onToggleReducedMotion: () -> Unit
 ) {
-    val auth = remember { Firebase.auth }
+    val context = LocalContext.current
+    val auth = remember(context) {
+        runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            if (FirebaseApp.getApps(context).isNotEmpty()) Firebase.auth else null
+        }.onFailure { e ->
+            Log.e("MainActivity", "Failed to initialize FirebaseAuth", e)
+        }.getOrNull()
+    }
+
+    if (auth == null) {
+        Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
+            Box(Modifier.fillMaxSize().padding(pad).padding(24.dp), contentAlignment = Alignment.Center) {
+                RpgCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("Academy Service Unavailable", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Unable to initialize Firebase services. Please verify your app configuration and Google Play Services, then reopen the app.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
 
     val user = currentUser
@@ -133,7 +162,11 @@ private fun AuthenticatedBiblioticaShell(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }
+            .onFailure { e -> Log.e("MainActivity", "CredentialManager unavailable", e) }
+            .getOrNull()
+    }
 
     val userState by vm.userState.collectAsStateWithLifecycle()
     val isVerifiedGod by vm.isVerifiedGod.collectAsStateWithLifecycle()

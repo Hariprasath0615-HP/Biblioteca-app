@@ -49,6 +49,8 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -64,21 +66,64 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+private fun ensureFirebaseInitialized(context: Context): Boolean {
+    return runCatching {
+        if (FirebaseApp.getApps(context).isNotEmpty()) {
+            true
+        } else {
+            FirebaseApp.initializeApp(context) != null
+        }
+    }.getOrElse { e ->
+        Log.e("Auth", "Firebase initialization failed", e)
+        false
+    }
+}
+
+private fun formatFirebaseAuthError(e: FirebaseAuthException): String {
+    Log.e("Auth", "FirebaseAuthException [${e.errorCode}]: ${e.message}", e)
+    return when (e.errorCode) {
+        "ERROR_INVALID_CREDENTIAL", "ERROR_INVALID_CUSTOM_TOKEN" ->
+            "Sign-in credentials could not be verified. Please try again."
+        "ERROR_USER_DISABLED" ->
+            "This academy account has been disabled."
+        "ERROR_NETWORK_REQUEST_FAILED" ->
+            "Network error during sign-in. Check your internet connection."
+        "ERROR_APP_NOT_AUTHORIZED" ->
+            "App signing certificate is not authorized for Firebase Auth."
+        "ERROR_OPERATION_NOT_ALLOWED" ->
+            "Google Sign-In is not enabled in Firebase Authentication."
+        else -> e.localizedMessage?.takeIf { it.isNotBlank() }
+            ?: "Authentication error (${e.errorCode}). Please try again."
+    }
+}
+
 fun attemptAutoSignIn(
     context: Context,
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
     onAuthSuccess: () -> Unit,
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    if (Firebase.auth.currentUser != null) {
+    if (!ensureFirebaseInitialized(context)) {
+        onUnauthenticated()
+        return
+    }
+    if (runCatching { Firebase.auth.currentUser }.getOrNull() != null) {
         onAuthSuccess()
+        return
+    }
+    if (credentialManager == null) {
+        onUnauthenticated()
         return
     }
     val activity = context.findActivity() ?: run { onUnauthenticated(); return }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        context.getString(R.string.default_web_client_id).trim()
     } catch (_: Exception) {
+        onUnauthenticated()
+        return
+    }
+    if (clientId.isBlank()) {
         onUnauthenticated()
         return
     }
@@ -98,6 +143,9 @@ fun attemptAutoSignIn(
             } else onUnauthenticated()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FirebaseAuthException) {
+            Log.w("Auth", "Auto sign-in FirebaseAuthException [${e.errorCode}]: ${e.message}")
+            onUnauthenticated()
         } catch (_: Exception) {
             onUnauthenticated()
         }
@@ -106,20 +154,32 @@ fun attemptAutoSignIn(
 
 fun onGoogleSignInClicked(
     context: Context,
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
 ) {
+    if (!ensureFirebaseInitialized(context)) {
+        onAuthError("Firebase is not configured properly on this device.")
+        return
+    }
+    if (credentialManager == null) {
+        onAuthError("Google Credential Manager is unavailable on this device.")
+        return
+    }
     val activity = context.findActivity() ?: run {
         onAuthError("Unable to launch Google Sign-In without an Activity context")
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        context.getString(R.string.default_web_client_id).trim()
     } catch (_: Exception) {
         onAuthError("Google Sign-In configuration missing: default_web_client_id")
+        return
+    }
+    if (clientId.isBlank()) {
+        onAuthError("Google Sign-In configuration is blank. Check app/google-services.json.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -139,26 +199,29 @@ fun onGoogleSignInClicked(
             onAuthCancelled()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FirebaseAuthException) {
+            onAuthError(formatFirebaseAuthError(e))
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed")
+            onAuthError(e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Sign in failed")
         }
     }
 }
 
 fun signOutUser(
-    credentialManager: CredentialManager,
+    credentialManager: CredentialManager?,
     scope: CoroutineScope,
     onSignOutComplete: () -> Unit = {}
 ) {
     scope.launch {
         withContext(NonCancellable) {
             try {
-                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                credentialManager?.clearCredentialState(ClearCredentialStateRequest())
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { Firebase.auth.signOut() }
+                    .onFailure { e -> Log.w("Auth", "Firebase signOut failed: ${e.message}") }
                 onSignOutComplete()
             }
         }
@@ -169,7 +232,11 @@ fun signOutUser(
 fun AuthScreen(onAuthSuccess: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
+    val credentialManager = remember(context) {
+        runCatching { CredentialManager.create(context) }
+            .onFailure { e -> Log.e("Auth", "CredentialManager init failed", e) }
+            .getOrNull()
+    }
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -247,14 +314,14 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 }
                 Spacer(Modifier.height(16.dp))
 
-                if (errorMsg != null) {
+                errorMsg?.let { msg ->
                     Surface(
                         color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                     ) {
                         Text(
-                            errorMsg!!,
+                            msg,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(12.dp)

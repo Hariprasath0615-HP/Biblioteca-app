@@ -39,9 +39,10 @@ fun MessagesAndGiftsScreen(
 
     val activePendingGifts = remember(pendingGifts) { pendingGifts.filter { it.status == "PENDING" } }
     val filteredInbox = remember(inbox, selectedCategory, showArchived, search) {
+        val cat = selectedCategory
         inbox.filter { msg ->
             (msg.archived == showArchived) &&
-                (selectedCategory == null || msg.category == selectedCategory!!.name) &&
+                (cat == null || msg.category == cat.name) &&
                 (search.isBlank() || msg.title.contains(search, ignoreCase = true) || msg.body.contains(search, ignoreCase = true))
         }
     }
@@ -195,8 +196,7 @@ fun MessagesAndGiftsScreen(
         }
     }
 
-    if (openedMessage != null) {
-        val m = openedMessage!!
+    openedMessage?.let { m ->
         val animal = MessengerAnimal.fromRaw(m.messengerAnimal)
         val matchingGift = if (m.giftId.isNotBlank()) pendingGifts.firstOrNull { it.id == m.giftId } else null
         AlertDialog(
@@ -239,8 +239,7 @@ fun MessagesAndGiftsScreen(
         )
     }
 
-    if (giftToReveal != null) {
-        val (gift, msgId) = giftToReveal!!
+    giftToReveal?.let { (gift, msgId) ->
         val rarity = PetRarity.fromRaw(gift.rarity)
         AlertDialog(
             onDismissRequest = { giftToReveal = null },

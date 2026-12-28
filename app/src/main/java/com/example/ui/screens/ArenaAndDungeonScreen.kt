@@ -373,9 +373,9 @@ fun DungeonWorldScreen(
                             Text(room.partyMembers.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
                         }
                     }
-                    if (room.battleLog.isNotEmpty()) {
+                    room.battleLog.lastOrNull()?.let { latestEntry ->
                         Spacer(Modifier.height(6.dp))
-                        Text(room.battleLog.last(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+                        Text(latestEntry, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
                     }
                     Spacer(Modifier.height(10.dp))
                     if (!isMember && room.status != "VICTORY") {

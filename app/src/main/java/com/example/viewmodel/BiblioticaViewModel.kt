@@ -145,7 +145,14 @@ class BiblioticaViewModel(
 
     fun runAction(block: suspend () -> Result<Any>, successFallback: String = "Done!") {
         viewModelScope.launch {
-            val res = block()
+            val res = try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "Unexpected error in runAction", e)
+                Result.failure(e)
+            }
             res.onSuccess { value ->
                 val msg = (value as? String)?.takeIf { it.isNotBlank() } ?: successFallback
                 _bannerMessage.value = true to msg

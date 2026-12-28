@@ -184,8 +184,7 @@ fun HouseHallScreen(
         }
     }
 
-    if (activeAssignment != null) {
-        val target = activeAssignment!!
+    activeAssignment?.let { target ->
         AlertDialog(
             onDismissRequest = { activeAssignment = null },
             title = { Text(target.title) },
@@ -243,13 +242,15 @@ fun CalendarObservatoryScreen(
     }
 
     val allCombinedEvents = remember(events, myBorrows) {
-        val dueEvents = myBorrows.filter { it.status == BorrowStatus.ISSUED.name && it.dueAt != null }.map { rec ->
+        val dueEvents = myBorrows.mapNotNull { rec ->
+            val dueAt = rec.dueAt ?: return@mapNotNull null
+            if (rec.status != BorrowStatus.ISSUED.name) return@mapNotNull null
             CalendarEvent(
                 id = "due_${rec.id}",
                 title = "Book Due: ${rec.bookTitle}",
                 description = "Return copy ${rec.copyCode} on time for +15 House Points!",
                 category = "Borrowing Due Date",
-                dateIso = dateFmt.format(rec.dueAt!!.toDate()),
+                dateIso = dateFmt.format(dueAt.toDate()),
                 timeLabel = "Library Desk"
             )
         }
