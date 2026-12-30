@@ -60,6 +60,17 @@ jobs:
           ./gradlew --no-build-cache :app:processDebugGoogleServices --rerun-tasks --info
           ./gradlew assembleDebug bundleDebug
 
+
+      - name: Check APK Signing SHA-1
+        run: |
+          echo "Checking APK signing certificate..."
+  
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+
+          "$APKSIGNER" verify --print-certs "$APK"
+
       - name: Verify Firebase Configuration
         run: |
           echo "Searching for Firebase generated resources..."
