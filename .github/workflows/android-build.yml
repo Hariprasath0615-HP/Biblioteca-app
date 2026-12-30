@@ -38,16 +38,21 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-          
-      - name: Check Generated Firebase Resources
-        run: |
+
+       - name: Check Generated Firebase Resources
+         run: |
+          echo "Generating Firebase resources..."
+  
+          ./gradlew --no-build-cache :app:processDebugGoogleServices --rerun-tasks
+
           echo "Searching generated Firebase resources..."
 
-          find app/build/generated/res -type f -name "values.xml" -print
+          find app/build/generated/res -type f -print
 
           echo "Reading Firebase resource values..."
 
           grep -R -E 'google_app_id|google_api_key|project_id|default_web_client_id' app/build/generated/res/ || true
+          
 
       - name: Build APK and AAB
         run: |
