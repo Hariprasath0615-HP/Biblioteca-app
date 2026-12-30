@@ -38,14 +38,17 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-
+          
       - name: Check Firebase File Location
         run: |
-          echo "Checking app directory:"
-          ls -la app/
+          echo "Checking Firebase file..."
+          test -f app/google-services.json && echo "FILE EXISTS" || echo "FILE MISSING"
 
-          echo "Checking tracked Firebase files:"
-          git ls-files | grep -i google-services || true
+          echo "Checking JSON validity..."
+          python3 -m json.tool app/google-services.json > /dev/null && echo "JSON IS VALID" || echo "JSON IS INVALID"
+
+          echo "Checking Gradle Firebase processing..."
+          ./gradlew --no-build-cache :app:processDebugGoogleServices --rerun-tasks --info
 
       - name: Build APK and AAB
         run: |
