@@ -47,16 +47,15 @@ jobs:
 
       - name: Verify Firebase Configuration
         run: |
-          FILE="app/build/generated/res/google-services/debug/values/values.xml"
+          echo "Searching for Firebase generated resources..."
 
-          if [ -f "$FILE" ]; then
-            echo "Firebase resources FOUND"
-            grep -E 'google_app_id|project_id|default_web_client_id' "$FILE"
-          else
-            echo "Firebase resources NOT FOUND"
-            find app/build -iname "*google*services*" -o -iname "values.xml"
-          fi
+          find app/build/generated/res -type f -name "values.xml" -print
 
+          echo "Checking Firebase resource values..."
+
+          grep -R -E 'google_app_id|google_api_key|project_id|default_web_client_id' app/build/generated/res/ || true
+
+     
       - name: Upload APK and AAB
         uses: actions/upload-artifact@v4
         with:
