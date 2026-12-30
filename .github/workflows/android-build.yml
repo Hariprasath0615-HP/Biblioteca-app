@@ -44,7 +44,7 @@ jobs:
       - name: Build APK and AAB
         run: |
           chmod +x gradlew
-          ./gradlew :app:processDebugGoogleServices --info
+          ./gradlew --no-build-cache :app:processDebugGoogleServices --rerun-tasks --info
           ./gradlew assembleDebug bundleDebug
 
       - name: Verify Firebase Configuration
