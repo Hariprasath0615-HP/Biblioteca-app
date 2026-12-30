@@ -345,7 +345,9 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                                 errorMsg = msg
                             },
                             scope = scope,
-                            onAuthCancelled = { isLoading = false }
+                            onAuthCancelled = { 
+                                isLoading = false
+                                errorMsg = "Google Sign-In was cancelled. Please try again."}
                         )
                     },
                     enabled = !isLoading,
