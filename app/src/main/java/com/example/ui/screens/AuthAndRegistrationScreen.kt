@@ -194,15 +194,24 @@ fun onGoogleSignInClicked(
             } else {
                 onAuthError("Unexpected credential type")
             }
-        } catch (e: GetCredentialCancellationException) {
-          Log.e(
-              "Auth",
-              "GOOGLE CREDENTIAL ERROR: ${e.javaClass.name} | ${e.message}",
-              e
-          )
-             onAuthError(
-              "Google Credential Error: ${e.javaClass.simpleName}: ${e.message}"
-              )
+      } catch (e: GetCredentialCancellationException) {
+            Log.e(
+                "Auth",
+                "GOOGLE CREDENTIAL ERROR: ${e.javaClass.name} | ${e.message}",
+                e
+            )
+            onAuthError(
+                "Google Credential Error: ${e.javaClass.simpleName}: ${e.message}"
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseAuthException) {
+            onAuthError(formatFirebaseAuthError(e))
+        } catch (e: Exception) {
+            Log.e("Auth", "Google Sign-In failed", e)
+            onAuthError(
+                e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Sign in failed"
+            )
         }
         } catch (e: CancellationException) {
             throw e
