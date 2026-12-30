@@ -1,0 +1,14 @@
+{
+  "name": "bibliotica-firestore-security-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Firestore rules emulator tests for Bibliotica",
+  "scripts": {
+    "test:firestore": "GCP_PROJECT=demo-bibliotica firebase emulators:exec --only firestore --project demo-bibliotica \"node --test firestore.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^13.29.2"
+  }
+}

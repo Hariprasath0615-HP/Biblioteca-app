@@ -498,3 +498,97 @@ test("All non-God users register strictly as PENDING STUDENT; God, Admins, and L
   );
   await assertSucceeds(godDb.collection("admins").doc(studentUid).delete());
 });
+
+test("Students cannot self-approve, change houses, or add private fields to public profiles", async () => {
+  const now = new Date(Date.now() - 1000);
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("academy_profiles").doc(STUDENT_UID).set({
+      authUid: STUDENT_UID,
+      appUid: "BIB-061501",
+      displayName: "Alice Scholar",
+      role: "STUDENT",
+      approvalStatus: "PENDING",
+      houseId: "",
+      updatedAt: now,
+    });
+  });
+  const studentDb = testEnv.authenticatedContext(STUDENT_UID).firestore();
+  await assertFails(studentDb.collection("academy_profiles").doc(STUDENT_UID).update({
+    approvalStatus: "APPROVED",
+    updatedAt: new Date(Date.now() - 500),
+  }));
+  await assertFails(studentDb.collection("academy_profiles").doc(STUDENT_UID).update({
+    houseId: "thornvale",
+    updatedAt: new Date(Date.now() - 500),
+  }));
+  await assertFails(studentDb.collection("academy_profiles").doc(STUDENT_UID).update({
+    privatePhoneNumber: "+910000000000",
+    updatedAt: new Date(Date.now() - 500),
+  }));
+  await assertSucceeds(studentDb.collection("academy_profiles").doc(STUDENT_UID).update({
+    displayName: "Alice Updated",
+    updatedAt: new Date(Date.now() - 500),
+  }));
+});
+
+test("Bootstrap God account is protected even without a god_accounts marker", async () => {
+  const now = new Date(Date.now() - 1000);
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("users").doc("bootstrap_god").set({
+      email: "hariprasath0615@gmail.com",
+    });
+    await ctx.firestore().collection("academy_profiles").doc("bootstrap_god").set({
+      authUid: "bootstrap_god",
+      appUid: "BIB-GOD01",
+      displayName: "God Account",
+      role: "ADMIN",
+      approvalStatus: "APPROVED",
+      updatedAt: now,
+    });
+  });
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID).firestore();
+  await assertFails(adminDb.collection("academy_profiles").doc("bootstrap_god").update({
+    role: "STUDENT",
+    updatedAt: new Date(Date.now() - 500),
+  }));
+  await assertFails(adminDb.collection("admins").doc("bootstrap_god").set({ active: true }));
+});
+
+test("Personal notes and tasks are private to their owner", async () => {
+  const aliceDb = testEnv.authenticatedContext(STUDENT_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(OTHER_UID).firestore();
+  const noteRef = aliceDb.collection("personal_notes").doc("alice_note_1");
+  await assertSucceeds(noteRef.set({
+    userId: STUDENT_UID,
+    title: "Number theory revision",
+    body: "Review Euler totient and Dirichlet convolution.",
+    kind: "NOTE",
+    completed: false,
+    pinned: true,
+  }));
+  await assertSucceeds(noteRef.get());
+  await assertFails(bobDb.collection("personal_notes").doc("alice_note_1").get());
+  await assertFails(bobDb.collection("personal_notes").doc("alice_note_1").update({ title: "Changed" }));
+  await assertFails(bobDb.collection("personal_notes").doc("alice_note_1").delete());
+});
+
+test("Personal note rules reject another user's ownership and unexpected fields", async () => {
+  const aliceDb = testEnv.authenticatedContext(STUDENT_UID).firestore();
+  await assertFails(aliceDb.collection("personal_notes").doc("forged_note").set({
+    userId: OTHER_UID,
+    title: "Forged",
+    body: "Not mine",
+    kind: "NOTE",
+    completed: false,
+    pinned: false,
+  }));
+  await assertFails(aliceDb.collection("personal_notes").doc("extra_field_note").set({
+    userId: STUDENT_UID,
+    title: "Unexpected field",
+    body: "Rejected",
+    kind: "NOTE",
+    completed: false,
+    pinned: false,
+    privateAdminData: true,
+  }));
+});

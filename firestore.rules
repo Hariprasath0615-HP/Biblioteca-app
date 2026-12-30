@@ -31,6 +31,13 @@ service cloud.firestore {
       return request.auth.token.email_verified == true && request.auth.token.email == addr;
     }
 
+    // Protect the bootstrap God identity even if its marker document has not yet been created.
+    function isProtectedGodUid(userId) {
+      return exists(/databases/$(database)/documents/god_accounts/$(userId)) ||
+             (exists(/databases/$(database)/documents/users/$(userId)) &&
+              get(/databases/$(database)/documents/users/$(userId)).data.email == 'hariprasath0615@gmail.com');
+    }
+
     function isGod() {
       return isSignedIn() && (
         hasVerifiedEmail('hariprasath0615@gmail.com') ||
@@ -49,6 +56,7 @@ service cloud.firestore {
     function isLibrarian() {
       return isSignedIn() && (
         hasVerifiedEmail('hariprasath0615@gmail.com') ||
+        hasVerifiedEmail('zebraa0627@gmail.com') ||
         exists(/databases/$(database)/documents/librarians/$(request.auth.uid)) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
         exists(/databases/$(database)/documents/god_accounts/$(request.auth.uid))
@@ -100,9 +108,16 @@ service cloud.firestore {
     }
 
     function isValidAcademyProfile(data) {
-      return data.authUid is string && data.authUid.size() >= 1 && data.authUid.size() <= 128 &&
+      return data.keys().hasOnly([
+               'authUid', 'appUid', 'displayName', 'department', 'role', 'approvalStatus', 'houseId',
+               'housePoints', 'sparringWins', 'sparringRating', 'dungeonVictories',
+               'activePetName', 'activeCreatureId', 'activePetStage', 'activePetStars',
+               'activePetPower', 'activePetDefence', 'avatarFrame', 'updatedAt'
+             ]) &&
+             data.authUid is string && data.authUid.size() >= 1 && data.authUid.size() <= 128 &&
              data.appUid is string && data.appUid.size() >= 4 && data.appUid.size() <= 32 &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('department' in data) || (data.department is string && data.department.size() <= 80)) &&
              isValidNormalRole(data.role) &&
              isValidApprovalStatus(data.approvalStatus) &&
              (!('houseId' in data) || (data.houseId is string && data.houseId.size() <= 40)) &&
@@ -114,6 +129,9 @@ service cloud.firestore {
              (!('activeCreatureId' in data) || (data.activeCreatureId is int && data.activeCreatureId >= 0)) &&
              (!('activePetStage' in data) || isValidStage(data.activePetStage)) &&
              (!('activePetStars' in data) || (data.activePetStars is int && data.activePetStars >= 1 && data.activePetStars <= 5)) &&
+             (!('activePetPower' in data) || (data.activePetPower is int && data.activePetPower >= 0 && data.activePetPower <= 9999)) &&
+             (!('activePetDefence' in data) || (data.activePetDefence is int && data.activePetDefence >= 0 && data.activePetDefence <= 9999)) &&
+             (!('avatarFrame' in data) || (data.avatarFrame is string && data.avatarFrame.size() <= 60)) &&
              isValidTimestamp(data.updatedAt);
     }
 
@@ -238,13 +256,13 @@ service cloud.firestore {
     match /admins/{userId} {
       allow get: if isOwner(userId) || isLibrarian() || isAdmin();
       allow list: if isLibrarian() || isAdmin();
-      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !isProtectedGodUid(userId);
     }
 
     match /librarians/{userId} {
       allow get: if isOwner(userId) || isLibrarian() || isAdmin();
       allow list: if isLibrarian() || isAdmin();
-      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !isProtectedGodUid(userId);
     }
 
     // --- SECRET GOD AUDIT LOGS (Hidden from Admin & Normal Users) ---
@@ -288,7 +306,11 @@ service cloud.firestore {
                           (!('goldCoins' in incoming()) || incoming().goldCoins == 0) &&
                           (!('silverCoins' in incoming()) || incoming().silverCoins == 0) &&
                           (!('eggHatched' in incoming()) || incoming().eggHatched == false)) ||
-                         isGod()
+                         isGod() ||
+                         (hasVerifiedEmail('zebraa0627@gmail.com') &&
+                          incoming().role == 'LIBRARIAN' &&
+                          incoming().approvalStatus == 'APPROVED' &&
+                          (!('houseId' in incoming()) || incoming().houseId == ''))
                        );
 
       allow update: if isValidId(userId) &&
@@ -312,11 +334,11 @@ service cloud.firestore {
                          (isGod()) ||
                          (isAdmin() &&
                           existing().email != 'hariprasath0615@gmail.com' &&
-                          !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
+                          !isProtectedGodUid(userId) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'housePoints', 'displayName', 'department', 'hasInitialEgg', 'updatedAt'])) ||
                          (isLibrarian() &&
                           existing().email != 'hariprasath0615@gmail.com' &&
-                          !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
+                          !isProtectedGodUid(userId) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'hasInitialEgg', 'housePoints', 'inventory', 'silverCoins', 'lastBookIssuedAt', 'updatedAt']))
                        );
 
@@ -384,12 +406,21 @@ service cloud.firestore {
       allow get, list: if isSignedIn();
       allow create: if isValidId(userId) && isValidAcademyProfile(incoming()) && (
         isGod() ||
+        (hasVerifiedEmail('zebraa0627@gmail.com') && isOwner(userId) && incoming().role == 'LIBRARIAN' && incoming().approvalStatus == 'APPROVED') ||
         (isOwner(userId) && incoming().role == 'STUDENT' && incoming().approvalStatus == 'PENDING')
       );
       allow update: if isValidId(userId) && isValidAcademyProfile(incoming()) && (
         isGod() ||
-        ((isLibrarian() || isAdmin()) && !exists(/databases/$(database)/documents/god_accounts/$(userId))) ||
-        (isOwner(userId) && incoming().role == existing().role)
+        ((isLibrarian() || isAdmin()) && !isProtectedGodUid(userId)) ||
+        (isOwner(userId) &&
+         incoming().role == existing().role &&
+         incoming().approvalStatus == existing().approvalStatus &&
+         incoming().get('houseId', '') == existing().get('houseId', '') &&
+         incoming().diff(existing()).affectedKeys().hasOnly([
+           'displayName', 'activePetName', 'activeCreatureId', 'activePetStage',
+           'activePetStars', 'activePetPower', 'activePetDefence', 'avatarFrame',
+           'sparringWins', 'sparringRating', 'updatedAt'
+         ]))
       );
       allow delete: if isValidId(userId) && isGod();
     }
@@ -478,6 +509,25 @@ service cloud.firestore {
     match /app_config/{configId} {
       allow get, list: if isSignedIn();
       allow create, update, delete: if isAdmin() || isGod();
+    }
+
+    // Private scholar journal and task list. Each user can access only their own entries.
+    match /personal_notes/{noteId} {
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(noteId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['userId', 'title', 'body', 'kind', 'completed', 'pinned', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasAll(['userId', 'title', 'body', 'kind', 'completed', 'pinned']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120 &&
+        request.resource.data.body is string && request.resource.data.body.size() <= 12000 &&
+        request.resource.data.kind in ['NOTE', 'TASK'] && request.resource.data.completed is bool && request.resource.data.pinned is bool;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.keys().hasOnly(['userId', 'title', 'body', 'kind', 'completed', 'pinned', 'createdAt', 'updatedAt']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120 &&
+        request.resource.data.body is string && request.resource.data.body.size() <= 12000 &&
+        request.resource.data.kind in ['NOTE', 'TASK'] && request.resource.data.completed is bool && request.resource.data.pinned is bool;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
     match /audit_logs/{logId} {
