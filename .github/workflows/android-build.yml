@@ -39,7 +39,13 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Check Firebase File Location
+        run: |
+          echo "Checking app directory:"
+          ls -la app/
 
+          echo "Checking tracked Firebase files:"
+          git ls-files | grep -i google-services || true
 
       - name: Build APK and AAB
         run: |
