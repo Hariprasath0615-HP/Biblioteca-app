@@ -203,6 +203,7 @@ fun onGoogleSignInClicked(
             onAuthError(
                 "Google Credential Error: ${e.javaClass.simpleName}: ${e.message}"
             )
+        }
         } catch (e: CancellationException) {
             throw e
         } catch (e: FirebaseAuthException) {
