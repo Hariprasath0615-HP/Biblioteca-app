@@ -274,15 +274,8 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
-    }
+  // Automatic Google sign-in temporarily disabled.
+// We are testing manual Google sign-in separately.
 
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
         Column(
