@@ -39,8 +39,8 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-       - name: Check Generated Firebase Resources
-         run: |
+      - name: Check Generated Firebase Resources
+        run: |
           echo "Generating Firebase resources..."
   
           ./gradlew --no-build-cache :app:processDebugGoogleServices --rerun-tasks
