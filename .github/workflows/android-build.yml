@@ -40,9 +40,11 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
 
+
       - name: Build APK and AAB
         run: |
           chmod +x gradlew
+          ./gradlew :app:processDebugGoogleServices --info
           ./gradlew assembleDebug bundleDebug
 
       - name: Verify Firebase Configuration
