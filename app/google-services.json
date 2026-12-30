@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "53414099534-9bn3f4422ov51dkdrt98vgmdja150vre.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.bibliotica.dqjedw",
+            "certificate_hash": "173c351f0a53c89d5e21243bfe02f4df38942e0a"
+          }
+        },
+        {
           "client_id": "53414099534-aeddrod1vtr39238pikf1f45kmis8ep4.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
