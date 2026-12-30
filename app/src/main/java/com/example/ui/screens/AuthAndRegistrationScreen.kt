@@ -187,8 +187,11 @@ if (clientId.isBlank()) {
     return
 }
 
-val signInOption =
-    GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+val signInOption = GetGoogleIdOption.Builder()
+    .setServerClientId(clientId)
+    .setFilterByAuthorizedAccounts(false)
+    .setAutoSelectEnabled(false)
+    .build()
 
 val request = GetCredentialRequest.Builder()
     .addCredentialOption(signInOption)
