@@ -195,8 +195,15 @@ fun onGoogleSignInClicked(
                 onAuthError("Unexpected credential type")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+          Log.e(
+              "Auth",
+              "GOOGLE CREDENTIAL ERROR: ${e.javaClass.name} | ${e.message}",
+              e
+          )
+             onAuthError(
+              "Google Credential Error: ${e.javaClass.simpleName}: ${e.message}"
+              )
+        }
         } catch (e: CancellationException) {
             throw e
         } catch (e: FirebaseAuthException) {
