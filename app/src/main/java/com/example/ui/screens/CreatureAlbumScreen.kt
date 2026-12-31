@@ -37,7 +37,7 @@ fun CreatureAlbumScreen(
     var limit by remember { mutableIntStateOf(60) }
     var detailSpecies by remember { mutableStateOf<CreatureSpecies?>(null) }
 
-    val discoveredIds = remember(ownedPets) { ownedPets.map { it.creatureId.toInt() }.toSet() + setOf(1, 2, 3, 4, 5, 6) }
+    val discoveredIds = remember(ownedPets) { ownedPets.mapNotNull { it.creatureId.toIntOrNull() }.toSet() }
     val activeCreatureIds = remember(ownedPets) { ownedPets.filter { it.activeCompanion }.map { it.creatureId.toInt() }.toSet() }
     val completionPct = ((discoveredIds.size * 100f) / CreatureCatalog.TOTAL_CREATURES).coerceIn(0f, 100f)
 
