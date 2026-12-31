@@ -243,7 +243,20 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun respondSparringInvite(match: SparringMatch, accept: Boolean): Result<Unit> {
-        base.requireUserId()
+        val uid = base.requireUserId()
+
+        if (uid != match.opponentUid) {
+            return Result.failure(
+                SecurityException("You are not the invited opponent.")
+            )
+        }
+
+        if (match.status != "INVITED") {
+            return Result.failure(
+                IllegalStateException("This invitation is no longer available.")
+            )
+        }
+
         return try {
             db.collection("sparring_matches").document(match.id).update(
                 mapOf(
