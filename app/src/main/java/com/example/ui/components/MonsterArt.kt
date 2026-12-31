@@ -36,25 +36,43 @@ fun MonsterIllustration(
     hasAccessory: Boolean = false,
     modifier: Modifier = Modifier.size(120.dp)
 ) {
-    val reducedMotion = LocalReducedMotion.current
-    val infiniteTransition = rememberInfiniteTransition(label = "pet_idle")
-    val bobOffset by infiniteTransition.animateFloat(
+   val reducedMotion = LocalReducedMotion.current
+
+val (bobOffset, pulseAlpha) = if (reducedMotion) {
+    0f to 0.4f
+} else {
+    val infiniteTransition = rememberInfiniteTransition(
+        label = "pet_idle"
+    )
+
+    val bob by infiniteTransition.animateFloat(
         initialValue = -3f,
         targetValue = 3f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = FastOutSlowInEasing),
+            animation = tween(
+                1600,
+                easing = FastOutSlowInEasing
+            ),
             repeatMode = RepeatMode.Reverse
         ),
         label = "bob"
     )
-    val pulseAlpha by infiniteTransition.animateFloat(
+
+    val pulse by infiniteTransition.animateFloat(
         initialValue = 0.25f,
         targetValue = 0.65f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(
+                1400,
+                easing = FastOutSlowInEasing
+            ),
             repeatMode = RepeatMode.Reverse
         ),
         label = "aura"
+    )
+
+    bob to pulse
+}
     )
 
     val dy = if (reducedMotion) 0f else when (reaction) {
@@ -455,14 +473,27 @@ fun MagicalEggIllustration(
     modifier: Modifier = Modifier.size(140.dp)
 ) {
     val reducedMotion = LocalReducedMotion.current
+
+val angle = if (reducedMotion || !wobble) {
+    0f
+} else {
     val inf = rememberInfiniteTransition(label = "egg")
-    val angle by inf.animateFloat(
+
+    val animatedAngle by inf.animateFloat(
         initialValue = -4f,
         targetValue = 4f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                1100,
+                easing = FastOutSlowInEasing
+            ),
+            repeatMode = RepeatMode.Reverse
+        ),
         label = "egg_wobble"
     )
-    Canvas(modifier = modifier) {
+
+    animatedAngle
+}    Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
