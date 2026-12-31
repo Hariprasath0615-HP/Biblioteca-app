@@ -1061,11 +1061,13 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     batch.set(adminRef, mapOf("active" to true))
                     batch.delete(libRef)
                 }
+
                 UserRole.LIBRARIAN -> {
                     batch.set(libRef, mapOf("active" to true))
                     batch.delete(adminRef)
                 }
-                UserRole.STUDENT, UserRole.STAFF -> {
+
+                UserRole.STUDENT, UserRole.STAFF, UserRole.GOD -> {
                     batch.delete(adminRef)
                     batch.delete(libRef)
                 }
