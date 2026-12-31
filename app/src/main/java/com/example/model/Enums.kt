@@ -7,7 +7,14 @@ enum class UserRole(val label: String) {
     STUDENT("Student"),
     STAFF("Staff"),
     LIBRARIAN("Librarian"),
-    ADMIN("Administrator");
+    ADMIN("Administrator"),
+    GOD("God");
+
+    companion object {
+        fun fromRaw(raw: String?): UserRole =
+            entries.firstOrNull { it.name == raw } ?: STUDENT
+    }
+}
 
     companion object {
         fun fromRaw(raw: String?): UserRole =
