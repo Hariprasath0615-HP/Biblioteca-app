@@ -276,12 +276,23 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun performSparringMove(user: UserAccount, myPet: OwnedPet?, match: SparringMatch, specialAbility: Boolean): Result<String> {
-        val uid = base.requireUserId()
-        if (match.status != "ACTIVE" && match.status != "INVITED") {
-            return Result.failure(IllegalStateException("Match is already finished."))
-        }
-        val isChallenger = uid == match.challengerUid
-        val atkPwr = if (isChallenger) match.challengerPower else match.opponentPower
+    val uid = base.requireUserId()
+
+    if (uid != match.challengerUid) {
+        return Result.failure(
+            SecurityException("Only the challenger can perform moves in this spar.")
+        )
+    }
+
+   
+    if (match.status != "ACTIVE") {
+        return Result.failure(
+            IllegalStateException("This spar is not active or has already finished.")
+        )
+    }
+
+        val isChallenger = true
+        val atkPwr = if (isChallenger) match.challengerPower else match.opponentPowerc
         val targetDef = if (isChallenger) match.opponentDefence else match.challengerDefence
         val rawDmg = max(12L, (atkPwr * (if (specialAbility) 2L else 1L)) - (targetDef / 2L) + Random.nextLong(4L, 12L))
 
