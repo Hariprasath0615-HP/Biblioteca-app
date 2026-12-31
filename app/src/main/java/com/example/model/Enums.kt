@@ -1,3 +1,4 @@
+
 package com.example.model
 
 import androidx.compose.ui.graphics.Color
@@ -12,13 +13,7 @@ enum class UserRole(val label: String) {
 
     companion object {
         fun fromRaw(raw: String?): UserRole =
-            entries.firstOrNull { it.name == raw } ?: STUDENT
-    }
-}
-
-    companion object {
-        fun fromRaw(raw: String?): UserRole =
-            entries.firstOrNull { it.name == raw } ?: STUDENT
+            values().firstOrNull { it.name == raw } ?: STUDENT
     }
 }
 
@@ -29,7 +24,7 @@ enum class ApprovalStatus(val label: String) {
 
     companion object {
         fun fromRaw(raw: String?): ApprovalStatus =
-            entries.firstOrNull { it.name == raw } ?: PENDING
+            values().firstOrNull { it.name == raw } ?: PENDING
     }
 }
 
@@ -42,7 +37,7 @@ enum class PetRarity(val label: String, val color: Color, val powerMultiplier: D
 
     companion object {
         fun fromRaw(raw: String?): PetRarity =
-            entries.firstOrNull { it.name == raw } ?: COMMON
+            values().firstOrNull { it.name == raw } ?: COMMON
     }
 }
 
@@ -53,7 +48,7 @@ enum class PetStage(val label: String, val minStars: Int, val maxStars: Int) {
 
     companion object {
         fun fromRaw(raw: String?): PetStage =
-            entries.firstOrNull { it.name == raw } ?: BABY
+            values().firstOrNull { it.name == raw } ?: BABY
     }
 }
 
@@ -89,11 +84,16 @@ enum class CreatureCategory(val label: String) {
 
     companion object {
         fun fromRaw(raw: String?): CreatureCategory =
-            entries.firstOrNull { it.name == raw } ?: MYTHICAL
+            values().firstOrNull { it.name == raw } ?: MYTHICAL
     }
 }
 
-enum class GemType(val label: String, val color: Color, val rarity: PetRarity, val description: String) {
+enum class GemType(
+    val label: String,
+    val color: Color,
+    val rarity: PetRarity,
+    val description: String
+) {
     RUBY("Ruby", GemRuby, PetRarity.UNCOMMON, "Ember-warm gem forged in Embercrest braziers."),
     SAPPHIRE("Sapphire", GemSapphire, PetRarity.UNCOMMON, "Tidal sky-stone prized by Aetherwing scholars."),
     EMERALD("Emerald", GemEmerald, PetRarity.RARE, "Verdant crystal pulsing with Thornvale vitality."),
@@ -104,7 +104,7 @@ enum class GemType(val label: String, val color: Color, val rarity: PetRarity, v
 
     companion object {
         fun fromRaw(raw: String?): GemType? =
-            entries.firstOrNull { it.name == raw }
+            values().firstOrNull { it.name == raw }
     }
 }
 
@@ -119,7 +119,7 @@ enum class MessengerAnimal(val label: String, val roleDesc: String) {
 
     companion object {
         fun fromRaw(raw: String?): MessengerAnimal =
-            entries.firstOrNull { it.name == raw } ?: MAGICAL_CAT
+            values().firstOrNull { it.name == raw } ?: MAGICAL_CAT
     }
 }
 
@@ -137,7 +137,7 @@ enum class MessageCategory(val label: String, val defaultAnimal: MessengerAnimal
 
     companion object {
         fun fromRaw(raw: String?): MessageCategory =
-            entries.firstOrNull { it.name == raw } ?: PERSONAL
+            values().firstOrNull { it.name == raw } ?: PERSONAL
     }
 }
 
@@ -151,7 +151,7 @@ enum class BorrowStatus(val label: String) {
 
     companion object {
         fun fromRaw(raw: String?): BorrowStatus =
-            entries.firstOrNull { it.name == raw } ?: REQUESTED
+            values().firstOrNull { it.name == raw } ?: REQUESTED
     }
 }
 
@@ -174,7 +174,7 @@ enum class DungeonRealm(
 
     companion object {
         fun fromRaw(raw: String?): DungeonRealm =
-            entries.firstOrNull { it.name == raw } ?: ENCHANTED_FOREST
+            values().firstOrNull { it.name == raw } ?: ENCHANTED_FOREST
     }
 }
 
@@ -190,7 +190,7 @@ enum class MonsterType(val label: String, val baseHp: Int, val baseAtk: Int, val
 
     companion object {
         fun fromRaw(raw: String?): MonsterType =
-            entries.firstOrNull { it.name == raw } ?: SHADOW_GOBLIN
+            values().firstOrNull { it.name == raw } ?: SHADOW_GOBLIN
     }
 }
 
@@ -204,6 +204,6 @@ enum class GiftType(val label: String) {
 
     companion object {
         fun fromRaw(raw: String?): GiftType =
-            entries.firstOrNull { it.name == raw } ?: CURRENCY
+            values().firstOrNull { it.name == raw } ?: CURRENCY
     }
 }
