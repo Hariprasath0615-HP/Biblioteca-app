@@ -341,35 +341,43 @@ fun PetSanctuaryScreen(
         }
     }
 
-    if (showRenameDialog && activePet != null) {
-        AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename ${activePet.nickname}") },
-            text = {
-                OutlinedTextField(
-                    value = nicknameDraft,
-                    onValueChange = { nicknameDraft = it },
-                    label = { Text("New Nickname") },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = nicknameDraft.trim().isNotEmpty(),
-                    onClick = {
-                        onRenamePet(activePet, nicknameDraft.trim())
-                        showRenameDialog = false
-                    }
-                ) {
-                    Text("Save")
-                }
-            },
+    
+if (showRenameDialog && activePet != null) {
+    AlertDialog(
+        onDismissRequest = {
+            showRenameDialog = false
+        },
+        title = {
+            Text("Rename ${activePet.nickname}")
+        },
+        text = {
+            OutlinedTextField(
+                value = nicknameDraft,
+                onValueChange = { nicknameDraft = it },
+                label = { Text("New Nickname") },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = nicknameDraft.trim().isNotEmpty(),
+                onClick = {
+                    onRenamePet(activePet, nicknameDraft.trim())
                     showRenameDialog = false
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+                }
+            ) {
+                Text("Save")
             }
-        )
-    }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    showRenameDialog = false
+                }
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
 }
+
