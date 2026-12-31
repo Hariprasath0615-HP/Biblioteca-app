@@ -238,7 +238,15 @@ fun LibraryScreen(
                         Spacer(Modifier.height(4.dp))
                         Text("Copy: ${rec.copyCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (rec.dueAt != null && status == BorrowStatus.ISSUED) {
-                            val daysLeft = ((rec.dueAt.toDate().time - System.currentTimeMillis()) / 86_400_000L)
+                                val remainingMillis =
+                                rec.dueAt.toDate().time - System.currentTimeMillis()
+
+                                val daysLeft = if (remainingMillis >= 0L) {
+                                kotlin.math.ceil(remainingMillis / 86_400_000.0).toLong()
+                        }
+                        else {
+                                -kotlin.math.ceil(-remainingMillis / 86_400_000.0).toLong()
+                             }
                             Text(
                                 if (daysLeft >= 0) "$daysLeft days remaining" else "Overdue by ${-daysLeft} days (est. fine ₹${max(0L, -daysLeft) * config.finePerDayInr})",
                                 style = MaterialTheme.typography.labelMedium,
