@@ -1331,6 +1331,10 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     batch.delete(adminRef)
                     batch.delete(libRef)
                 }
+                UserRole.GOD -> {
+                    batch.delete(adminRef)
+                    batch.delete(libRef)
+                }
             }
             batch.set(
                 db.collection("god_audit_logs").document(),
