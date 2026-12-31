@@ -354,8 +354,16 @@ fun PetSanctuaryScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onRenamePet(activePet, nicknameDraft)
+                TextButton(
+                    enabled = nicknameDraft.trim().isNotEmpty(),
+                    onClick = {
+                        onRenamePet(activePet, nicknameDraft.trim())
+                        showRenameDialog = false
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
                     showRenameDialog = false
                 }) { Text("Save") }
             },
