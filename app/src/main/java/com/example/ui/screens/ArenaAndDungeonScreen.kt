@@ -87,8 +87,8 @@ fun PetArenaScreen(
                     }
                 } else {
                     items(matches, key = { it.id }) { match ->
-                        val chalSp = CreatureCatalog.getById(match.challengerCreatureId.toInt())
-                        val oppSp = CreatureCatalog.getById(match.opponentCreatureId.toInt())
+                        val chalSp = CreatureCatalog.getById(match.challengerCreatureId.toInt().coerceAtLeast(1))
+                        val oppSp = CreatureCatalog.getById(match.opponentCreatureId.toInt().coerceAtLeast(1))
                         val isOpponent = user.authUid == match.opponentUid
                         RpgCard(modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
