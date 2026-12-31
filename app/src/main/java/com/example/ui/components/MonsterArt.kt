@@ -73,7 +73,6 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
 
     bob to pulse
 }
-    )
 
     val dy = if (reducedMotion) 0f else when (reaction) {
         PetReaction.HAPPY, PetReaction.LEVEL_UP -> bobOffset * 2.2f
@@ -493,7 +492,8 @@ val angle = if (reducedMotion || !wobble) {
     )
 
     animatedAngle
-}    Canvas(modifier = modifier) {
+}  
+    Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val cx = w / 2f
