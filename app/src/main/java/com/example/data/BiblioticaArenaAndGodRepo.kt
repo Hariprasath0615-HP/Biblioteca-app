@@ -1291,6 +1291,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun godUpdateUserRole(target: UserAccount, newRole: UserRole, newHouseId: String): Result<Unit> {
         val actorUid = base.requireUserId()
+        if (newRole == UserRole.GOD && !base.isVerifiedGodSession()) {
+            return Result.failure(SecurityException("Only the verified God account can assign the God role."))
+        }
         if (!base.isVerifiedGodSession()) {
             return Result.failure(SecurityException("Only God can change user roles."))
         }
