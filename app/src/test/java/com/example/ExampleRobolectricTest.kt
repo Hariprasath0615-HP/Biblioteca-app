@@ -1,21 +1,23 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import com.example.model.CreatureCatalog
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+/**
+ * Deterministic local catalogue smoke test.
+ *
+ * The former template Robolectric test downloaded an Android runtime from Maven during CI
+ * just to read one string resource. The project has no Android-specific behavior to validate
+ * in that placeholder test; keep this smoke test offline and exercise a real app invariant.
+ */
 class ExampleRobolectricTest {
-
-  @Test
-  fun `read string from context`() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val appName = context.getString(R.string.app_name)
-    assertTrue("Expected non-blank app_name", appName.isNotBlank())
-  }
+    @Test
+    fun starterCompanionsAreAvailableAndHaveStableIds() {
+        val starters = CreatureCatalog.starterPool()
+        assertEquals(6, starters.size)
+        assertEquals(6, starters.map { it.id }.toSet().size)
+        assertTrue(starters.all { it.id in 1..CreatureCatalog.TOTAL_CREATURES })
+    }
 }
