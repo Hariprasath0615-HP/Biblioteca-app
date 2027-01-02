@@ -93,6 +93,13 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         if (item.id.isBlank() || item.goldCost < 0L || item.silverCost < 0L || item.gemCost < 0L) {
             return Result.failure(IllegalArgumentException("Store item details are invalid."))
         }
+        // Students may purchase eggs only; individual creatures and consumables are never sold.
+        if (!base.isVerifiedGodSession() && !item.effectType.startsWith("EGG_")) {
+            return Result.failure(SecurityException("The student market sells rarity-based eggs only. Creatures are discovered by hatching."))
+        }
+        if (item.effectType.startsWith("EGG_") && item.effectValue != 1L) {
+            return Result.failure(IllegalArgumentException("Egg purchase quantity is invalid."))
+        }
         val godSession = base.isVerifiedGodSession()
         if (!godSession && (!item.enabled || item.stock <= 0L)) {
             return Result.failure(IllegalStateException("${item.name} is currently out of stock."))
