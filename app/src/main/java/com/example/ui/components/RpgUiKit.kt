@@ -151,19 +151,21 @@ fun RpgCard(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val cardShape = RoundedCornerShape(22.dp)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = cardShape,
         color = containerColor,
-        tonalElevation = 3.dp,
-        shadowElevation = 2.dp,
+        tonalElevation = 4.dp,
+        shadowElevation = 5.dp,
         border = BorderStroke(
-            1.4.dp,
+            1.6.dp,
             Brush.linearGradient(
-                listOf(
-                    borderColor.copy(alpha = 0.95f),
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f),
-                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.48f)
+                colors = listOf(
+                    borderColor.copy(alpha = 0.98f),
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.62f),
+                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.72f),
+                    borderColor.copy(alpha = 0.76f)
                 )
             )
         )
@@ -173,9 +175,10 @@ fun RpgCard(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            containerColor.copy(alpha = 0.98f),
-                            containerColor.copy(alpha = 0.90f)
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.075f),
+                            containerColor.copy(alpha = 0.99f),
+                            containerColor.copy(alpha = 0.92f)
                         )
                     )
                 )
