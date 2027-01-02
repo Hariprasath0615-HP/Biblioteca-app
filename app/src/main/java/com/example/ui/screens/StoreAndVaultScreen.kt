@@ -74,28 +74,25 @@ fun StoreAndVaultScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RpgCard(containerColor = SoftGoldBg.copy(alpha = 0.65f), borderColor = MutedGold) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Creature Chest Market", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Buy a chest by rarity, open it to reveal a matching creature egg, then incubate the egg in your bird nest. Individual pets are never sold.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RpgPageHero(
+                    eyebrow = "THE TREASURE EXCHANGE",
+                    title = "Creature Chest Market",
+                    subtitle = "Choose a rarity, reveal its egg and hatch a new companion. Individual pets are never sold.",
+                    icon = Icons.Filled.Storefront,
+                    accent = MutedGold
+                )
+                RpgCard(containerColor = SoftGoldBg.copy(alpha = 0.65f), borderColor = MutedGold) {
+                    CurrencyStrip(user = user)
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        StorePromiseChip("Surprise hatch", Modifier.weight(1f))
+                        StorePromiseChip("No pet sales", Modifier.weight(1f))
+                        StorePromiseChip("Rarity chests", Modifier.weight(1f))
                     }
-                    Icon(Icons.Filled.Storefront, contentDescription = null, tint = MutedGold, modifier = Modifier.size(32.dp))
-                }
-                Spacer(Modifier.height(10.dp))
-                CurrencyStrip(user = user)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    StorePromiseChip("Surprise hatch", Modifier.weight(1f))
-                    StorePromiseChip("No pet sales", Modifier.weight(1f))
-                    StorePromiseChip("Pity system", Modifier.weight(1f))
                 }
             }
         }
