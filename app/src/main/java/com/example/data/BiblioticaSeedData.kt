@@ -264,8 +264,7 @@ object BiblioticaSeedData {
             stock = 250,
             effectType = "EGG_LEGENDARY",
             effectValue = 1
-        )
-,
+        ),
         StoreItem(
             id = "chest_common",
             name = "Meadow Creature Chest",
