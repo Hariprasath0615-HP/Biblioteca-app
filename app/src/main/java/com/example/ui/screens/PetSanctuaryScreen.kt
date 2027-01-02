@@ -72,7 +72,7 @@ fun PetSanctuaryScreen(
         if (user.lastEggTapDay == todayIso) user.dailyEggTapCount.toInt() else 0
     }
     val hatchReady = hatchTapCount >= requiredTaps
-    val canTapEgg = isVerifiedGod || (!hatchReady && hatchTapsToday < 20)
+    val canTapEgg = !hatchReady && (isVerifiedGod || hatchTapsToday < 20)
     val hatchProgress = (hatchTapCount.toFloat() / requiredTaps.coerceAtLeast(1L)).coerceIn(0f, 1f)
     val hatchRarity = if (purchasedEggIncubating) PetRarity.fromRaw(user.activeHatchRarity) else PetRarity.COMMON
     val hatchSpecies = user.activeHatchCreatureId.takeIf { purchasedEggIncubating && it in 1L..CreatureCatalog.TOTAL_CREATURES.toLong() }
