@@ -39,9 +39,18 @@ fun RpgCard(
         color = containerColor,
         tonalElevation = 3.dp,
         shadowElevation = 2.dp,
-        border = BorderStroke(1.5.dp, borderColor)
+        border = BorderStroke(
+            1.4.dp,
+            Brush.linearGradient(
+                listOf(
+                    borderColor.copy(alpha = 0.95f),
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f),
+                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.48f)
+                )
+            )
+        )
     ) {
-        Column(modifier = Modifier.padding(16.dp), content = content)
+        Column(modifier = Modifier.padding(18.dp), content = content)
     }
 }
 
