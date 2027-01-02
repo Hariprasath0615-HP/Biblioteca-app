@@ -335,28 +335,25 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun respondSparringInvite(match: SparringMatch, accept: Boolean): Result<Unit> {
         val uid = base.requireUserId()
-
-        if (uid != match.opponentUid) {
-            return Result.failure(
-                SecurityException("You are not the invited opponent.")
-            )
-        }
-
-        if (match.status != "INVITED") {
-            return Result.failure(
-                IllegalStateException("This invitation is no longer available.")
-            )
-        }
-
         return try {
-            db.collection("sparring_matches").document(match.id).update(
-                mapOf(
+            val matchRef = db.collection("sparring_matches").document(match.id)
+            db.runTransaction { tx ->
+                val snap = tx.get(matchRef)
+                if (!snap.exists()) throw IllegalStateException("This invitation is no longer available.")
+                val opponentUid = snap.getString("opponentUid").orEmpty()
+                val challengerUid = snap.getString("challengerUid").orEmpty()
+                val status = snap.getString("status").orEmpty()
+                if (uid != opponentUid) throw SecurityException("You are not the invited opponent.")
+                if (status != "INVITED") throw IllegalStateException("This invitation has already been answered.")
+                val logs = (snap.get("battleLog") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                tx.update(matchRef, mapOf(
                     "status" to if (accept) "ACTIVE" else "REJECTED",
-                    "turnUid" to match.challengerUid,
-                    "battleLog" to match.battleLog + (if (accept) "Challenge accepted! Battle begins." else "Challenge declined."),
+                    "turnUid" to challengerUid,
+                    "battleLog" to (logs + if (accept) "Challenge accepted! Battle begins." else "Challenge declined.").takeLast(30),
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+                ))
+                true
+            }.await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -368,115 +365,99 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun performSparringMove(user: UserAccount, myPet: OwnedPet?, match: SparringMatch, specialAbility: Boolean): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Pet Arena is available only to Students and God."))
+        val uid = base.requireUserId()
+        if (uid != match.challengerUid) return Result.failure(SecurityException("Only the challenger can perform moves in this friendly spar."))
 
-    val uid = base.requireUserId()
-
-    if (uid != match.challengerUid) {
-        return Result.failure(
-            SecurityException("Only the challenger can perform moves in this spar.")
-        )
-    }
-
-   
-    if (match.status != "ACTIVE") {
-        return Result.failure(
-            IllegalStateException("This spar is not active or has already finished.")
-        )
-    }
-
-        val isChallenger = true
-        val atkPwr = if (isChallenger) match.challengerPower else match.opponentPower
-        val targetDef = if (isChallenger) match.opponentDefence else match.challengerDefence
-        val rawDmg = max(12L, (atkPwr * (if (specialAbility) 2L else 1L)) - (targetDef / 2L) + Random.nextLong(4L, 12L))
-
-        var newChalHp = match.challengerHp
-        var newOppHp = match.opponentHp
-        val actorPetName = if (isChallenger) match.challengerPetName else match.opponentPetName
-        val moveLabel = if (specialAbility) "Special Ability" else "Basic Strike"
-        val logs = match.battleLog.toMutableList()
-
-        if (isChallenger) {
-            newOppHp = max(0L, match.opponentHp - rawDmg)
-            logs.add("$actorPetName used $moveLabel for $rawDmg dmg!")
-        } else {
-            newChalHp = max(0L, match.challengerHp - rawDmg)
-            logs.add("$actorPetName used $moveLabel for $rawDmg dmg!")
-        }
-
-        // If friendly AI auto-counter for offline opponent responsiveness when opponent hasn't moved
-        var newStatus = "ACTIVE"
-        var winnerUid = ""
-        if (newOppHp <= 0L) {
-            newStatus = "FINISHED"
-            winnerUid = match.challengerUid
-            logs.add("${match.challengerPetName} wins the friendly spar!")
-        } else if (newChalHp <= 0L) {
-            newStatus = "FINISHED"
-            winnerUid = match.opponentUid
-            logs.add("${match.opponentPetName} wins the friendly spar!")
-        } else if (isChallenger) {
-            // Opponent counter-strikes cleanly so solo/async sparring plays smoothly
-            val counterDmg = max(8L, match.opponentPower - (match.challengerDefence / 2L) + Random.nextLong(2L, 9L))
-            newChalHp = max(0L, newChalHp - counterDmg)
-            logs.add("${match.opponentPetName} countered for $counterDmg dmg!")
-            if (newChalHp <= 0L) {
-                newStatus = "FINISHED"
-                winnerUid = match.opponentUid
-                logs.add("${match.opponentPetName} wins the friendly spar!")
-            }
-        }
-
+        // Roll outside the transaction so Firestore retries cannot change the same move's damage.
+        val attackRoll = Random.nextLong(4L, 12L)
+        val counterRoll = Random.nextLong(2L, 9L)
+        val today = base.todayIso()
         return try {
-            val batch = db.batch()
-            batch.update(
-                db.collection("sparring_matches").document(match.id),
-                mapOf(
-                    "challengerHp" to newChalHp,
-                    "opponentHp" to newOppHp,
-                    "status" to newStatus,
+            val matchRef = db.collection("sparring_matches").document(match.id)
+            val userRef = db.collection("users").document(uid)
+            val profileRef = db.collection("academy_profiles").document(uid)
+            val petRef = myPet?.let { db.collection("users").document(uid).collection("pets").document(it.id) }
+            val result = db.runTransaction { tx ->
+                val fresh = tx.get(matchRef)
+                val account = tx.get(userRef)
+                val profile = tx.get(profileRef)
+                val petSnap = petRef?.let { tx.get(it) }
+                if (!fresh.exists()) throw IllegalStateException("This spar no longer exists.")
+                if (!account.exists()) throw IllegalStateException("Your scholar account could not be found.")
+                if (fresh.getString("challengerUid") != uid) throw SecurityException("Only the challenger can perform moves in this friendly spar.")
+                if (fresh.getString("status") != "ACTIVE") throw IllegalStateException("This spar is not active or has already finished.")
+
+                val challengerHp = fresh.getLong("challengerHp") ?: 0L
+                val opponentHp = fresh.getLong("opponentHp") ?: 0L
+                if (challengerHp <= 0L || opponentHp <= 0L) throw IllegalStateException("This spar has already ended.")
+                val challengerPower = fresh.getLong("challengerPower") ?: 0L
+                val opponentPower = fresh.getLong("opponentPower") ?: 0L
+                val challengerDefence = fresh.getLong("challengerDefence") ?: 0L
+                val opponentDefence = fresh.getLong("opponentDefence") ?: 0L
+                val challengerPetName = fresh.getString("challengerPetName").orEmpty()
+                val opponentPetName = fresh.getString("opponentPetName").orEmpty()
+                val rawDamage = max(12L, (challengerPower * (if (specialAbility) 2L else 1L)) - (opponentDefence / 2L) + attackRoll)
+                var nextChallengerHp = challengerHp
+                val nextOpponentHp = max(0L, opponentHp - rawDamage)
+                val logs = ((fresh.get("battleLog") as? List<*>)?.filterIsInstance<String>().orEmpty() +
+                    "$challengerPetName used ${if (specialAbility) "Special Ability" else "Basic Strike"} for $rawDamage dmg!").toMutableList()
+                var status = "ACTIVE"
+                var winnerUid = ""
+                if (nextOpponentHp <= 0L) {
+                    status = "FINISHED"
+                    winnerUid = uid
+                    logs.add("$challengerPetName wins the friendly spar!")
+                } else {
+                    val counterDamage = max(8L, opponentPower - (challengerDefence / 2L) + counterRoll)
+                    nextChallengerHp = max(0L, challengerHp - counterDamage)
+                    logs.add("$opponentPetName countered for $counterDamage dmg!")
+                    if (nextChallengerHp <= 0L) {
+                        status = "FINISHED"
+                        winnerUid = fresh.getString("opponentUid").orEmpty()
+                        logs.add("$opponentPetName wins the friendly spar!")
+                    }
+                }
+
+                val updates = mutableMapOf<String, Any>(
+                    "challengerHp" to nextChallengerHp,
+                    "opponentHp" to nextOpponentHp,
+                    "status" to status,
                     "winnerUid" to winnerUid,
                     "turnUid" to uid,
                     "battleLog" to logs.takeLast(30),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-            )
-            if (newStatus == "FINISHED") {
-                val today = base.todayIso()
-                val won = winnerUid == uid
-                val silverGain = if (won) 45L else 15L
-                val goldGain = if (won) 5L else 0L
-                val xpGain = if (won) 35L else 15L
-                val todayCount = if (user.lastSparDay == today) user.dailySparCount + 1L else 1L
-                batch.update(
-                    db.collection("users").document(uid),
-                    mapOf(
+                tx.update(matchRef, updates)
+                if (status == "FINISHED") {
+                    val won = winnerUid == uid
+                    val silverGain = if (won) 45L else 15L
+                    val goldGain = if (won) 5L else 0L
+                    val xpGain = if (won) 35L else 15L
+                    val lastSparDay = account.getString("lastSparDay").orEmpty()
+                    val count = if (lastSparDay == today) (account.getLong("dailySparCount") ?: 0L) + 1L else 1L
+                    tx.update(userRef, mapOf(
                         "silverCoins" to FieldValue.increment(silverGain),
                         "goldCoins" to FieldValue.increment(goldGain),
                         "sparringWins" to FieldValue.increment(if (won) 1L else 0L),
                         "sparringLosses" to FieldValue.increment(if (won) 0L else 1L),
                         "sparringRating" to FieldValue.increment(if (won) 15L else -5L),
-                        "dailySparCount" to todayCount,
+                        "dailySparCount" to count,
                         "lastSparDay" to today,
                         "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-                batch.update(
-                    db.collection("academy_profiles").document(uid),
-                    mapOf(
+                    ))
+                    if (profile.exists()) tx.update(profileRef, mapOf(
                         "sparringWins" to FieldValue.increment(if (won) 1L else 0L),
                         "sparringRating" to FieldValue.increment(if (won) 15L else -5L),
                         "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-                if (myPet != null) {
-                    batch.update(
-                        db.collection("users").document(uid).collection("pets").document(myPet.id),
-                        base.computeProgression(myPet, myPet.xp + xpGain, myPet.hp, myPet.energy)
-                    )
+                    ))
+                    if (petRef != null && petSnap?.exists() == true && myPet != null) {
+                        val freshPet = petSnap.toObject(OwnedPet::class.java) ?: myPet
+                        tx.update(petRef, base.computeProgression(freshPet, freshPet.xp + xpGain, freshPet.hp, freshPet.energy))
+                    }
                 }
-            }
-            batch.commit().await()
-            Result.success(if (newStatus == "FINISHED") "Sparring complete! Earned rewards & XP." else "Turn resolved!")
+                if (status == "FINISHED") "Sparring complete! Earned rewards & XP." else "Dealt $rawDamage damage; opponent countered!"
+            }.await()
+            Result.success(result)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -485,7 +466,6 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         }
     }
 
-    // --- COOPERATIVE DUNGEONS (2-4 PLAYERS, 8 REALMS, 8 MONSTER TYPES) ---
     suspend fun createDungeonRoom(user: UserAccount, myPet: OwnedPet, realm: DungeonRealm, monster: MonsterType, difficulty: String): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
 
