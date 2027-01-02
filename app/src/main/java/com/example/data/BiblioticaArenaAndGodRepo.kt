@@ -159,6 +159,53 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         }
     }
 
+
+    suspend fun godSaveStoreItem(item: StoreItem): Result<Unit> {
+        if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only verified God can manage the store catalogue."))
+        val cleanId = item.id.trim().lowercase()
+        if (!cleanId.matches(Regex("^egg_(common|uncommon|rare|epic|legendary)$"))) {
+            return Result.failure(IllegalArgumentException("Store products must use a valid rarity egg ID."))
+        }
+        val rarity = cleanId.removePrefix("egg_").uppercase()
+        val cleanItem = item.copy(
+            id = cleanId,
+            name = item.name.trim().take(60).ifBlank { "$rarity Egg" },
+            category = "Eggs",
+            description = item.description.trim().take(240),
+            rarity = rarity,
+            goldCost = item.goldCost.coerceAtLeast(0L),
+            silverCost = item.silverCost.coerceAtLeast(0L),
+            gemCost = item.gemCost.coerceAtLeast(0L),
+            stock = item.stock.coerceAtLeast(0L),
+            effectType = "EGG_$rarity",
+            effectValue = 1L
+        )
+        return try {
+            db.collection("store_items").document(cleanId)
+                .set(cleanItem.copy(updatedAt = null)).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun godDeleteStoreItem(item: StoreItem): Result<Unit> {
+        if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only verified God can manage the store catalogue."))
+        if (!item.id.matches(Regex("^egg_(common|uncommon|rare|epic|legendary)$"))) {
+            return Result.failure(IllegalArgumentException("Only rarity egg products can be removed."))
+        }
+        return try {
+            db.collection("store_items").document(item.id).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun exchangeGemForCoins(user: UserAccount, gem: GemType, qty: Long = 1L): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Game currency is available only to Students and God."))
 
