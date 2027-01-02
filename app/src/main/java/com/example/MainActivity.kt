@@ -332,21 +332,25 @@ private fun AuthenticatedBiblioticaShell(
             val unreadCount = inbox.count { !it.read && !it.archived }
             val pendingGiftCount = pendingGifts.count { it.status == "PENDING" }
             val showStaffDesk = isVerifiedGod || account.roleEnum() == UserRole.LIBRARIAN || account.roleEnum() == UserRole.ADMIN
-            LaunchedEffect(currentDest, showStaffDesk) {
-                if (!showStaffDesk && currentDest == AppDestination.STAFF_DESK) {
+            val canAccessGame = isVerifiedGod || account.roleEnum() == UserRole.STUDENT
+            val gameDestinations = setOf(AppDestination.SANCTUARY, AppDestination.ALBUM, AppDestination.MARKET, AppDestination.ARENA, AppDestination.DUNGEONS)
+            LaunchedEffect(currentDest, showStaffDesk, canAccessGame) {
+                if ((!showStaffDesk && currentDest == AppDestination.STAFF_DESK) ||
+                    (!canAccessGame && currentDest in gameDestinations)) {
                     currentDest = AppDestination.WORLD
                 }
             }
-            val allNavItems = remember(showStaffDesk) {
-                AppDestination.entries.filter { it != AppDestination.STAFF_DESK || showStaffDesk }
+            val allNavItems = remember(showStaffDesk, canAccessGame) {
+                AppDestination.entries.filter {
+                    (it != AppDestination.STAFF_DESK || showStaffDesk) &&
+                        (canAccessGame || it !in gameDestinations)
+                }
             }
-            val primaryBarItems = listOf(
-                AppDestination.WORLD,
-                AppDestination.LIBRARY,
-                AppDestination.SANCTUARY,
-                AppDestination.DUNGEONS,
-                AppDestination.MESSAGES
-            )
+            val primaryBarItems = if (canAccessGame) {
+                listOf(AppDestination.WORLD, AppDestination.LIBRARY, AppDestination.SANCTUARY, AppDestination.DUNGEONS, AppDestination.MESSAGES)
+            } else {
+                listOf(AppDestination.WORLD, AppDestination.LIBRARY, AppDestination.MESSAGES)
+            }
 
             ModalNavigationDrawer(
                 drawerState = drawerState,
@@ -496,6 +500,7 @@ private fun AuthenticatedBiblioticaShell(
 
                                     AppDestination.MARKET -> StoreAndVaultScreen(
                                         user = account,
+                                        isVerifiedGod = isVerifiedGod,
                                         storeItems = storeItems,
                                         activePet = activePet,
                                         onBuyItem = { item ->
