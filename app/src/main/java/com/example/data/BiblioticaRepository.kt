@@ -568,26 +568,100 @@ class BiblioticaRepository(
     }
 
     // --- LIBRARY BORROWING WORKFLOW (MAX 5 ACTIVE, 15 DAYS, ₹5/DAY FINE, 3-BOOK MILESTONE) ---
-    suspend fun requestBorrowBook(user: UserAccount, book: Book, maxLimit: Long): Result<Unit> {
-        val uid = requireUserId()
-        if (user.approvalEnum() != ApprovalStatus.APPROVED) {
-            return Result.failure(IllegalStateException("Your account is still pending librarian verification."))
-        }
-        if (user.activeBorrowCount >= maxLimit) {
-            return Result.failure(IllegalStateException("Borrowing limit reached (${user.activeBorrowCount} / $maxLimit active books). Return a book before requesting another."))
-        }
-        if (book.availableCopies <= 0L) {
-            return Result.failure(IllegalStateException("No copies currently available. Join the Notify Me queue!"))
-        }
-        val recRef = db.collection("borrow_records").document()
-        return try {
+    
+suspend fun requestBorrowBook(
+    user: UserAccount,
+    book: Book,
+    maxLimit: Long
+): Result<Unit> {
+    val uid = requireUserId()
+
+    val userRef = db.collection("users").document(uid)
+    val bookRef = db.collection("books").document(book.id)
+    val recRef = db.collection("borrow_records").document()
+
+    return try {
+        db.runTransaction { transaction ->
+
+            // Read all required documents before writing.
+            val userSnapshot = transaction.get(userRef)
+            val bookSnapshot = transaction.get(bookRef)
+
+            if (!userSnapshot.exists()) {
+                throw IllegalStateException("User account not found.")
+            }
+
+            if (!bookSnapshot.exists()) {
+                throw IllegalStateException("This book is no longer available.")
+            }
+
+            val approval = userSnapshot.getString("approvalStatus")
+                ?: ApprovalStatus.PENDING.name
+
+            if (approval != ApprovalStatus.APPROVED.name) {
+                throw IllegalStateException(
+                    "Your account is still pending librarian verification."
+                )
+            }
+
+            val activeBorrowCount =
+                userSnapshot.getLong("activeBorrowCount") ?: 0L
+
+            if (activeBorrowCount >= maxLimit) {
+                throw IllegalStateException(
+                    "Borrowing limit reached ($activeBorrowCount / $maxLimit active books)."
+                )
+            }
+
+            val availableCopies =
+                bookSnapshot.getLong("availableCopies") ?: 0L
+
+            if (availableCopies <= 0L) {
+                throw IllegalStateException(
+                    "No copies currently available. Join the Notify Me queue!"
+                )
+            }
+
+            val bookTitle =
+                bookSnapshot.getString("title") ?: book.title
+
+            val isbn =
+                bookSnapshot.getString("isbn") ?: book.isbn
+
+            val displayName =
+                userSnapshot.getString("displayName") ?: user.displayName
+
+            val appUid =
+                userSnapshot.getString("appUid") ?: user.appUid
+
+            // Prevent duplicate active requests for this book.
+            val existingRequests = db.collection("borrow_records")
+                .whereEqualTo("userId", uid)
+                .whereEqualTo("bookId", book.id)
+                .whereIn(
+                    "status",
+                    listOf(
+                        BorrowStatus.REQUESTED.name,
+                        BorrowStatus.APPROVED.name,
+                        BorrowStatus.BORROWED.name
+                    )
+                )
+
+            val existingSnapshot = transaction.get(existingRequests)
+
+            if (!existingSnapshot.isEmpty) {
+                throw IllegalStateException(
+                    "You already have an active request or borrowing record for this book."
+                )
+            }
+
             val payload = mapOf(
                 "userId" to uid,
-                "userAppUid" to user.appUid,
-                "userName" to user.displayName,
+                "userAppUid" to appUid,
+                "userName" to displayName,
                 "bookId" to book.id,
-                "bookTitle" to book.title,
-                "copyCode" to "CP-${book.isbn.takeLast(4)}-${(10..99).random()}",
+                "bookTitle" to bookTitle,
+                "copyCode" to "CP-${isbn.takeLast(4)}-${(10..99).random()}",
                 "status" to BorrowStatus.REQUESTED.name,
                 "fineAmountInr" to 0L,
                 "finePaid" to false,
@@ -596,15 +670,22 @@ class BiblioticaRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            recRef.set(payload).await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, recRef.path)
-            Result.failure(e)
-        }
+
+            transaction.set(recRef, payload)
+
+            true
+        }.await()
+
+        Result.success(Unit)
+
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, recRef.path)
+        Result.failure(e)
     }
+}
+
 
     suspend fun joinBookWaitlist(user: UserAccount, book: Book): Result<Unit> {
         val uid = requireUserId()
