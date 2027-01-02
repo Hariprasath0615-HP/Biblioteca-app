@@ -16,6 +16,9 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -25,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -47,6 +50,14 @@ fun EggRarityIllustration(
     rarity: PetRarity,
     modifier: Modifier = Modifier.size(116.dp)
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val floatTransition = rememberInfiniteTransition(label = "egg-idle-float")
+    val floatOffset by floatTransition.animateFloat(
+        initialValue = if (reducedMotion) 0f else -3f,
+        targetValue = if (reducedMotion) 0f else 3f,
+        animationSpec = infiniteRepeatable(animation = tween(1800), repeatMode = RepeatMode.Reverse),
+        label = "egg-idle-float-offset"
+    )
     val (shellTop, shellBottom, accent, glow) = when (rarity) {
         PetRarity.COMMON -> listOf(Color(0xFFFFE7B8), Color(0xFFB97945), Color(0xFFFFF4D6), Color(0xFFE7A85C))
         PetRarity.UNCOMMON -> listOf(Color(0xFFD9F7D5), Color(0xFF4E9B70), Color(0xFFF2FFE7), Color(0xFF76D69A))
@@ -54,7 +65,7 @@ fun EggRarityIllustration(
         PetRarity.EPIC -> listOf(Color(0xFFEBD9FF), Color(0xFF8050C8), Color(0xFFFFF0FF), Color(0xFFCB8BFF))
         PetRarity.LEGENDARY -> listOf(Color(0xFFFFE9A8), Color(0xFFB66B27), Color(0xFFFFF9D9), Color(0xFFFFD45E))
     }
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.offset(y = floatOffset.dp)) {
         val w = size.width
         val h = size.height
         val cx = w * 0.5f
