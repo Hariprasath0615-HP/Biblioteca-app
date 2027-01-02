@@ -195,7 +195,7 @@ class BiblioticaRepository(
         if (!isVerifiedGodSession()) return Result.success(Unit)
         return try {
             val snap = db.collection("users").document(u.uid).get().await()
-            val targetRole = UserRole.ADMIN
+            val targetRole = UserRole.GOD
             val targetHouse = "embercrest"
             if (!snap.exists()) {
                 val defaultName = u.displayName?.takeIf { it.isNotBlank() } ?: "Academy Guardian"
@@ -277,7 +277,7 @@ class BiblioticaRepository(
         val uid = currentUser.uid
         val email = currentUser.email.orEmpty()
         val isGodOwner = isVerifiedGodSession()
-        val safeRole = if (isGodOwner) UserRole.ADMIN else UserRole.STUDENT
+        val safeRole = if (isGodOwner) UserRole.GOD else UserRole.STUDENT
         val initialHouse = if (isGodOwner) "embercrest" else ""
         val initialStatus = if (isGodOwner) {
             ApprovalStatus.APPROVED.name
