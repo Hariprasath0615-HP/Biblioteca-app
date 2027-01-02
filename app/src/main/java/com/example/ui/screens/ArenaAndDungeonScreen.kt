@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -240,14 +241,18 @@ fun DungeonWorldScreen(
     user: UserAccount,
     activePet: OwnedPet?,
     rooms: List<DungeonRoom>,
-    onCreateRoom: (DungeonRealm, MonsterType, String) -> Unit,
+    onCreateRoom: (DungeonRealm, BossMonster, String) -> Unit,
     onJoinRoom: (DungeonRoom) -> Unit,
-    onStrikeBoss: (DungeonRoom, Boolean) -> Unit,
+    onStrikeBoss: (DungeonRoom, String) -> Unit,
     onClaimLoot: (DungeonRoom) -> Unit
 ) {
     var selectedRealm by remember { mutableStateOf(DungeonRealm.ENCHANTED_FOREST) }
-    var selectedMonster by remember { mutableStateOf(MonsterType.SHADOW_GOBLIN) }
+    var selectedBoss by remember { mutableStateOf(BossCatalog.forRealm(DungeonRealm.ENCHANTED_FOREST).first()) }
     var difficulty by remember { mutableStateOf("Normal") }
+    val activeSpecies = activePet?.let {
+        CreatureCatalog.getById(it.creatureId.toInt().coerceIn(1, CreatureCatalog.TOTAL_CREATURES))
+    }
+    val abilityKit = activeSpecies?.abilityKit().orEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -258,55 +263,68 @@ fun DungeonWorldScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(170.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(24.dp))
             ) {
                 Image(
                     painter = painterResource(R.drawable.img_dungeon_realm),
-                    contentDescription = "Bibliotica 2D Dungeon Gate",
+                    contentDescription = "Bibliotica boss realm gate",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(selectedRealm.bgTop.copy(alpha = 0.45f), selectedRealm.bgBottom.copy(alpha = 0.85f))
-                            )
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(selectedRealm.bgTop.copy(alpha = 0.34f), selectedRealm.bgBottom.copy(alpha = 0.93f))
                         )
+                    )
                 )
-                Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("THE GRAND BOSS EXPEDITION", style = MaterialTheme.typography.labelSmall, color = selectedRealm.accent, fontWeight = FontWeight.ExtraBold)
                     Text(selectedRealm.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                    Text("${selectedRealm.subtitle} • Recommended PWR ${selectedRealm.recommendedPower}", style = MaterialTheme.typography.bodySmall, color = selectedRealm.accent)
+                    Text(
+                        "${selectedRealm.subtitle} • ${BossCatalog.BOSSES_PER_REALM} unique guardians in this realm",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
                 }
             }
         }
 
-        // 8 Realm Cards Selector
         item {
-            Text("Choose Dungeon Realm (8 Worlds)", style = MaterialTheme.typography.titleMedium)
+            RpgCard(modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("The Boss Compendium", style = MaterialTheme.typography.titleLarge)
+                        Text("160 original encounters • 20 bosses in each of 8 realms", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp), color = MutedGold.copy(alpha = 0.18f), border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.6f))) {
+                        Text("160", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MutedGold, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+
+        item {
+            Text("Choose Your Realm", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 DungeonRealm.entries.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { realm ->
                             val picked = selectedRealm == realm
                             Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clickable {
-                                        selectedRealm = realm
-                                        selectedMonster = MonsterType.entries[realm.ordinal % MonsterType.entries.size]
-                                    },
-                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 56.dp).clickable {
+                                    selectedRealm = realm
+                                    selectedBoss = BossCatalog.forRealm(realm).first()
+                                },
+                                shape = RoundedCornerShape(15.dp),
                                 color = if (picked) realm.bgTop else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.5.dp, if (picked) realm.accent else MaterialTheme.colorScheme.outline)
+                                border = BorderStroke(1.5.dp, if (picked) realm.accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                             ) {
-                                Column(Modifier.padding(10.dp)) {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(realm.title, style = MaterialTheme.typography.labelMedium, color = if (picked) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                                    Text(realm.subtitle, style = MaterialTheme.typography.labelSmall, color = if (picked) realm.accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(realm.subtitle, style = MaterialTheme.typography.labelSmall, color = if (picked) realm.accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
                         }
@@ -315,28 +333,61 @@ fun DungeonWorldScreen(
             }
         }
 
-        // Launch New Co-op Expedition Card
         item {
-            RpgCard(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DungeonMonsterIllustration(selectedMonster, sizeDp = 76.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text("Guardian: ${selectedMonster.label}", style = MaterialTheme.typography.titleMedium)
-                        Text("HP ${selectedMonster.baseHp} • ATK ${selectedMonster.baseAtk} • DEF ${selectedMonster.baseDef}", style = MaterialTheme.typography.labelSmall)
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("Normal", "Heroic", "Mythic").forEach { diff ->
-                                FilterChip(selected = difficulty == diff, onClick = { difficulty = diff }, label = { Text(diff) })
-                            }
+            Text("Select a Guardian", style = MaterialTheme.typography.titleMedium)
+            Text("Every guardian has its own element, weakness, combat stats and signature attack.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(BossCatalog.forRealm(selectedRealm), key = { it.id }) { boss ->
+                    val chosen = selectedBoss.id == boss.id
+                    Surface(
+                        modifier = Modifier.width(158.dp).clickable { selectedBoss = boss },
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (chosen) boss.element.color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) boss.element.color else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                        tonalElevation = if (chosen) 5.dp else 1.dp
+                    ) {
+                        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            BossMonsterIllustration(boss, sizeDp = 86.dp)
+                            Text(boss.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(boss.tier.label, style = MaterialTheme.typography.labelSmall, color = boss.tier.let { if (it == BossTier.SOVEREIGN) MutedGold else boss.element.color }, maxLines = 1)
+                            Text("${boss.element.symbol} ${boss.element.label}", style = MaterialTheme.typography.labelSmall, color = boss.element.color)
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = selectedBoss.element.color) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    BossMonsterIllustration(selectedBoss, sizeDp = 112.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(selectedBoss.title, style = MaterialTheme.typography.labelSmall, color = selectedBoss.element.color, fontWeight = FontWeight.ExtraBold)
+                        Text(selectedBoss.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                        Text("${selectedBoss.element.symbol} ${selectedBoss.element.label}${selectedBoss.secondaryElement?.let { " + " + it.label } ?: ""}", style = MaterialTheme.typography.labelMedium)
+                        Text("Weakness: ${selectedBoss.weakness.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("HP ${selectedBoss.baseHp} • ATK ${selectedBoss.baseAttack} • DEF ${selectedBoss.baseDefence}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(selectedBoss.description, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(7.dp))
+                Text("Signature: ${selectedBoss.signatureAbility}", style = MaterialTheme.typography.labelMedium, color = selectedBoss.element.color, fontWeight = FontWeight.Bold)
+                Text(selectedBoss.attacks.joinToString("  •  "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Text("Encounter Difficulty", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Normal", "Heroic", "Mythic").forEach { diff ->
+                        FilterChip(selected = difficulty == diff, onClick = { difficulty = diff }, label = { Text(diff) })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 RpgButton(
-                    text = if (activePet == null) "Hatch Pet to Enter" else "Open Co-op Dungeon Room",
+                    text = if (activePet == null) "Hatch a Companion to Enter" else "Challenge ${selectedBoss.name}",
                     icon = Icons.Filled.Explore,
                     enabled = activePet != null,
-                    onClick = { onCreateRoom(selectedRealm, selectedMonster, difficulty) },
+                    onClick = { onCreateRoom(selectedRealm, selectedBoss, difficulty) },
                     modifier = Modifier.fillMaxWidth(),
                     testTag = "create_dungeon_room_button"
                 )
@@ -352,25 +403,26 @@ fun DungeonWorldScreen(
                 EmptyStateRpg(
                     animal = MessengerAnimal.BABY_DRAGON,
                     title = "No Active Expeditions",
-                    subtitle = "Open a dungeon room above for 2-4 players to battle monsters and earn gems!"
+                    subtitle = "Choose one of the 160 guardians above and open a 2-4 scholar co-op encounter."
                 )
             }
         } else {
             items(rooms, key = { it.id }) { room ->
                 val realm = DungeonRealm.fromRaw(room.dungeonId)
                 val bossType = MonsterType.fromRaw(room.monsterType)
+                val roomBoss = BossCatalog.getById(room.bossId)
                 val isMember = user.authUid in room.memberUids
                 val claimed = user.authUid in room.rewardClaimedUids
 
                 RpgCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = realm.bgBottom.copy(alpha = 0.92f),
-                    borderColor = realm.accent
+                    containerColor = realm.bgBottom.copy(alpha = 0.94f),
+                    borderColor = roomBoss?.element?.color ?: realm.accent
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${room.dungeonName} (${room.difficulty})", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Text("Boss: ${room.monsterName} Lv.${room.monsterLevel}", style = MaterialTheme.typography.labelSmall, color = realm.accent)
+                            Text("Boss: ${room.monsterName}${roomBoss?.let { " • ${it.title}" } ?: ""}", style = MaterialTheme.typography.labelSmall, color = roomBoss?.element?.color ?: realm.accent)
                         }
                         Surface(shape = RoundedCornerShape(50), color = realm.accent.copy(alpha = 0.25f)) {
                             Text("${room.memberUids.size}/4 Party", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
@@ -378,10 +430,12 @@ fun DungeonWorldScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DungeonMonsterIllustration(bossType, sizeDp = 68.dp)
-                        Column(Modifier.weight(1f)) {
+                        if (roomBoss != null) BossMonsterIllustration(roomBoss, sizeDp = 96.dp)
+                        else DungeonMonsterIllustration(bossType, sizeDp = 76.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             StatMeterBar("Boss HP", room.monsterHp.toInt(), room.monsterMaxHp.toInt(), RoseQuartz)
-                            Spacer(Modifier.height(4.dp))
+                            Text("Phase: ${room.bossPhase.replace('_', ' ')}", style = MaterialTheme.typography.labelSmall, color = realm.accent)
+                            Text("Element: ${roomBoss?.element?.label ?: room.bossElement.ifBlank { "Legacy" }}", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
                             Text(room.partyMembers.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
                         }
                     }
@@ -417,21 +471,40 @@ fun DungeonWorldScreen(
                             testTag = "claim_dungeon_${room.id}"
                         )
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Choose a companion skill. Element advantages increase damage; weaknesses reduce it.", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.82f))
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             RpgButton(
-                                text = "Co-op Strike",
-                                enabled = activePet != null && (room.status == "WAITING" || room.status == "IN_BATTLE"),
-                                onClick = { onStrikeBoss(room, false) },
-                                modifier = Modifier.weight(1f),
+                                text = "Basic",
+                                icon = Icons.Filled.Bolt,
+                                onClick = { onStrikeBoss(room, "basic") },
+                                modifier = Modifier.weight(0.85f),
                                 testTag = "strike_dungeon_${room.id}"
                             )
                             RpgButton(
-                                text = "Special Burst",
-                                enabled = activePet != null && (room.status == "WAITING" || room.status == "IN_BATTLE"),
-                                containerColor = RoseQuartz,
-                                onClick = { onStrikeBoss(room, true) },
+                                text = abilityKit.firstOrNull { it.id == "elemental" }?.name ?: "Element",
+                                icon = Icons.Filled.AutoAwesome,
+                                containerColor = roomBoss?.element?.color ?: RoseQuartz,
+                                onClick = { onStrikeBoss(room, "elemental") },
+                                modifier = Modifier.weight(1.25f),
+                                testTag = "elemental_dungeon_${room.id}"
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RpgButton(
+                                text = abilityKit.firstOrNull { it.id == "technique" }?.name ?: "Technique",
+                                icon = Icons.Filled.Shield,
+                                containerColor = ArcaneBlue,
+                                onClick = { onStrikeBoss(room, "technique") },
+                                modifier = Modifier.weight(1f)
+                            )
+                            RpgButton(
+                                text = abilityKit.firstOrNull { it.id == "ultimate" }?.name ?: "Ultimate",
+                                icon = Icons.Filled.Whatshot,
+                                containerColor = MutedGold,
+                                onClick = { onStrikeBoss(room, "ultimate") },
                                 modifier = Modifier.weight(1f),
-                                testTag = "special_dungeon_${room.id}"
+                                testTag = "ultimate_dungeon_${room.id}"
                             )
                         }
                     }
