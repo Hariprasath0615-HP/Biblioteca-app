@@ -235,11 +235,6 @@ fun StoreAndVaultScreen(
                             }.joinToString(" + ").ifBlank { "Free" }
                             Column(Modifier.weight(1f)) {
                                 Text(costParts, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                                Text(
-                                    if (item.stock > 0L) "Available stock: ${item.stock}" else "Currently sold out",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (item.stock > 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-                                )
                             }
                             RpgButton(
                                 text = when {
