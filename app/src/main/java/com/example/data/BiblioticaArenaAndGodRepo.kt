@@ -88,78 +88,69 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     // --- MAGICAL STORE & GEM EXCHANGE (NO PETS SOLD) ---
     suspend fun purchaseStoreItem(user: UserAccount, item: StoreItem): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Store access is available only to Students and God."))
-
         val uid = base.requireUserId()
-        if (item.id.isBlank() || item.goldCost < 0L || item.silverCost < 0L || item.gemCost < 0L) {
-            return Result.failure(IllegalArgumentException("Store item details are invalid."))
-        }
-        // Students may purchase eggs only; individual creatures and consumables are never sold.
-        if (!base.isVerifiedGodSession() && !item.effectType.startsWith("EGG_")) {
-            return Result.failure(SecurityException("The student market sells rarity-based eggs only. Creatures are discovered by hatching."))
-        }
-        if (item.effectType.startsWith("EGG_") && item.effectValue != 1L) {
-            return Result.failure(IllegalArgumentException("Egg purchase quantity is invalid."))
-        }
+        if (item.id.isBlank()) return Result.failure(IllegalArgumentException("Choose a valid egg."))
         val godSession = base.isVerifiedGodSession()
-        if (!godSession && (!item.enabled || item.stock <= 0L)) {
-            return Result.failure(IllegalStateException("${item.name} is currently out of stock."))
-        }
-        if (!godSession && user.goldCoins < item.goldCost) {
-            return Result.failure(IllegalStateException("Need ${item.goldCost} Gold Coins."))
-        }
-        if (!godSession && user.silverCoins < item.silverCost) {
-            return Result.failure(IllegalStateException("Need ${item.silverCost} Silver Coins."))
-        }
-        val newGems = user.gems.toMutableMap()
-        if (!godSession && item.gemCost > 0L && item.gemType.isNotBlank()) {
-            val haveGem = newGems[item.gemType] ?: 0L
-            if (haveGem < item.gemCost) {
-                val gName = GemType.fromRaw(item.gemType)?.label ?: item.gemType
-                return Result.failure(IllegalStateException("Need ${item.gemCost} $gName."))
-            }
-            val remain = haveGem - item.gemCost
-            if (remain <= 0L) newGems.remove(item.gemType) else newGems[item.gemType] = remain
-        }
-
-        val newInv = user.inventory.toMutableMap()
-        if (item.effectType != "FRAME") {
-            newInv[item.id] = if (godSession) Long.MAX_VALUE else (newInv[item.id] ?: 0L) + 1L
-        }
+        val userRef = db.collection("users").document(uid)
+        val storeRef = db.collection("store_items").document(item.id)
 
         return try {
-            val batch = db.batch()
-            val userUpdates = mutableMapOf<String, Any>(
-                "gems" to if (godSession) GemType.entries.associate { it.name to Long.MAX_VALUE } else newGems,
-                "inventory" to newInv,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            if (!godSession) {
-                userUpdates["goldCoins"] = user.goldCoins - item.goldCost
-                userUpdates["silverCoins"] = user.silverCoins - item.silverCost
-            } else {
-                userUpdates["goldCoins"] = Long.MAX_VALUE
-                userUpdates["silverCoins"] = Long.MAX_VALUE
-            }
-            if (item.effectType == "FRAME") {
-                userUpdates["avatarFrame"] = item.id
-            }
-            batch.update(db.collection("users").document(uid), userUpdates)
-            if (item.effectType == "FRAME") {
-                batch.update(
-                    db.collection("academy_profiles").document(uid),
-                    mapOf("avatarFrame" to item.id, "updatedAt" to FieldValue.serverTimestamp())
-                )
-            }
-            // Only decrement stock in Firestore if doc exists
-            val storeDoc = db.collection("store_items").document(item.id).get().await()
-            if (storeDoc.exists() && !godSession) {
-                batch.update(
-                    db.collection("store_items").document(item.id),
-                    mapOf("stock" to max(0L, item.stock - 1L), "updatedAt" to FieldValue.serverTimestamp())
-                )
-            }
-            batch.commit().await()
-            Result.success("Purchased ${item.name}!")
+            val receipt = db.runTransaction { tx ->
+                // Prices, stock, effect type and balances are read from Firestore, never trusted from UI state.
+                val account = tx.get(userRef)
+                val product = tx.get(storeRef)
+                if (!account.exists()) throw IllegalStateException("Your scholar account could not be found.")
+                if (!product.exists()) throw IllegalStateException("This egg is no longer available.")
+
+                val effectType = product.getString("effectType").orEmpty()
+                if (!effectType.matches(Regex("^EGG_(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY)$"))) {
+                    throw SecurityException("The market sells rarity-based eggs only. Creatures and consumables cannot be purchased.")
+                }
+                val enabled = product.getBoolean("enabled") ?: true
+                val stock = product.getLong("stock") ?: 0L
+                if (!godSession && (!enabled || stock <= 0L)) {
+                    throw IllegalStateException("This egg is currently out of stock.")
+                }
+
+                val goldCost = product.getLong("goldCost") ?: 0L
+                val silverCost = product.getLong("silverCost") ?: 0L
+                val gemCost = product.getLong("gemCost") ?: 0L
+                val gemType = product.getString("gemType").orEmpty()
+                if (goldCost < 0L || silverCost < 0L || gemCost < 0L) {
+                    throw IllegalStateException("This egg has an invalid price configuration.")
+                }
+
+                val gold = account.getLong("goldCoins") ?: 0L
+                val silver = account.getLong("silverCoins") ?: 0L
+                val gems = longMap(account, "gems")
+                val inventory = longMap(account, "inventory")
+                if (!godSession && gold < goldCost) throw IllegalStateException("Need $goldCost Gold Coins.")
+                if (!godSession && silver < silverCost) throw IllegalStateException("Need $silverCost Silver Coins.")
+                if (!godSession && gemCost > 0L) {
+                    val owned = gems[gemType] ?: 0L
+                    if (gemType.isBlank() || owned < gemCost) {
+                        throw IllegalStateException("You do not have enough ${GemType.fromRaw(gemType)?.label ?: "gems"}.")
+                    }
+                    if (owned == gemCost) gems.remove(gemType) else gems[gemType] = owned - gemCost
+                }
+
+                inventory[item.id] = (inventory[item.id] ?: 0L) + 1L
+                tx.update(userRef, mapOf(
+                    "inventory" to inventory,
+                    "gems" to gems,
+                    "goldCoins" to if (godSession) Long.MAX_VALUE else gold - goldCost,
+                    "silverCoins" to if (godSession) Long.MAX_VALUE else silver - silverCost,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+                if (!godSession) {
+                    tx.update(storeRef, mapOf(
+                        "stock" to stock - 1L,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                }
+                product.getString("name") ?: "Mystery Egg"
+            }.await()
+            Result.success("Purchased $receipt! Your egg is waiting in the Vault.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
