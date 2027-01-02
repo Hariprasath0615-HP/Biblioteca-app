@@ -44,6 +44,7 @@ import com.example.ui.components.MessengerAnimalIllustration
 import com.example.ui.components.RpgButton
 import com.example.ui.components.RpgCard
 import com.example.ui.components.RpgAmbientBackdrop
+import com.example.ui.components.RpgPageHero
 import com.example.ui.theme.MutedGold
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -421,6 +422,14 @@ fun RegistrationScrollScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+            RpgPageHero(
+                eyebrow = "YOUR STORY BEGINS HERE",
+                title = "Academy Enrollment",
+                subtitle = "Choose your path, register your details and receive your academy UID.",
+                icon = Icons.Filled.School,
+                accent = MutedGold
+            )
+            Spacer(Modifier.height(14.dp))
             RpgCard(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 52.dp)
@@ -510,6 +519,14 @@ fun PendingApprovalScreen(user: UserAccount, onSignOut: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+            RpgPageHero(
+                eyebrow = if (user.approvalEnum() == ApprovalStatus.REJECTED) "ACADEMY ENROLMENT" else "THE LIBRARIAN'S REVIEW",
+                title = if (user.approvalEnum() == ApprovalStatus.REJECTED) "Enrollment Update" else "Verification in Progress",
+                subtitle = if (user.approvalEnum() == ApprovalStatus.REJECTED) "Your application needs attention from the Grand Library desk." else "Your account is safely queued for academy verification.",
+                icon = Icons.Filled.School,
+                accent = MutedGold
+            )
+            Spacer(Modifier.height(14.dp))
             RpgCard(modifier = Modifier.fillMaxWidth()) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 76.dp)
