@@ -319,6 +319,12 @@ private fun AuthenticatedBiblioticaShell(
                     onUpdateConfig = { cfg ->
                         vm.runAction({ vm.arenaRepo.updateAppConfig(cfg) }, "Global rules updated")
                     },
+                    onSaveStoreItem = { item ->
+                        vm.runAction({ vm.arenaRepo.godSaveStoreItem(item) }, "Egg catalogue updated")
+                    },
+                    onDeleteStoreItem = { item ->
+                        vm.runAction({ vm.arenaRepo.godDeleteStoreItem(item) }, "Egg removed from the market")
+                    },
                     onExit = { showSecretGodRealm = false }
                 )
                 return
