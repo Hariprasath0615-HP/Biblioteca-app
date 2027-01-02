@@ -48,6 +48,12 @@ class BiblioticaRepository(
 
     fun isAnyBootstrapAccountSession(): Boolean = isVerifiedGodSession()
 
+    private suspend fun ensureStudentOrGodPetAccess(uid: String): Boolean {
+        if (isVerifiedGodSession()) return true
+        val account = db.collection("users").document(uid).get().await()
+        return account.getString("role") == UserRole.STUDENT.name
+    }
+
     fun observeIsGodAccount(uid: String): Flow<Boolean> =
         db.collection("god_accounts").document(uid)
             .snapshots()
@@ -837,6 +843,8 @@ suspend fun joinBookWaitlist(
     // --- EGG HATCHING (TAPPING ONLY: MAX 20/DAY, HATCHES AT 140 TAPS) ---
     
 suspend fun tapEgg(user: UserAccount): Result<String> {
+    if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
+
     val uid = requireUserId()
     val today = todayIso()
     val userRef = db.collection("users").document(uid)
@@ -908,6 +916,8 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
 
 
     suspend fun logVerifiedReadingSession(user: UserAccount, activePet: OwnedPet?): Result<String> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Game reading rewards are reserved for Students and God."))
+
         val uid = requireUserId()
         val today = todayIso()
         val userRef = db.collection("users").document(uid)
@@ -988,6 +998,7 @@ suspend fun hatchInitialEgg(
     nickname: String,
     overrideReady: Boolean = false
 ): Result<OwnedPet> {
+    if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
     val uid = requireUserId()
     val species = CreatureCatalog.getById(speciesId)
     val cleanNick = nickname.trim().take(40).ifBlank { species.name }
@@ -1113,6 +1124,8 @@ suspend fun hatchInitialEgg(
 
 
     suspend fun switchActivePet(allPets: List<OwnedPet>, targetPet: OwnedPet): Result<Unit> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
+
         val uid = requireUserId()
         val userRef = db.collection("users").document(uid)
         val academyRef = db.collection("academy_profiles").document(uid)
@@ -1164,6 +1177,8 @@ suspend fun hatchInitialEgg(
 
 
     suspend fun renamePet(pet: OwnedPet, newName: String): Result<Unit> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
+
         val uid = requireUserId()
         val clean = newName.trim().take(40)
         if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Name cannot be empty."))
@@ -1199,6 +1214,8 @@ suspend fun hatchInitialEgg(
 
 
     suspend fun useConsumableOnPet(user: UserAccount, pet: OwnedPet, itemId: String): Result<String> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet items are reserved for Students and God."))
+
         val uid = requireUserId()
         val userRef = db.collection("users").document(uid)
         val petRef = userRef.collection("pets").document(pet.id)
@@ -1358,6 +1375,8 @@ suspend fun hatchInitialEgg(
 
 
     suspend fun syncElapsedPetHpDecay(user: UserAccount, pet: OwnedPet): Result<Unit> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet care is reserved for Students and God."))
+
         val uid = requireUserId()
         val userRef = db.collection("users").document(uid)
         val petRef = userRef.collection("pets").document(pet.id)
