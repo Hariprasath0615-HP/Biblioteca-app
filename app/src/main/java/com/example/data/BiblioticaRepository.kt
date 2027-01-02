@@ -262,12 +262,79 @@ class BiblioticaRepository(
                     }
                     batch.commit().await()
                 }
+            cleanNonStudentGameAccounts()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.WRITE, "users/${u.uid}")
             Result.failure(e)
+        }
+    }
+
+    private suspend fun cleanNonStudentGameAccounts() {
+        val nonPlayers = db.collection("users")
+            .whereIn("role", listOf(UserRole.STAFF.name, UserRole.LIBRARIAN.name, UserRole.ADMIN.name))
+            .get().await()
+
+        for (account in nonPlayers.documents) {
+            val petDocs = account.reference.collection("pets").get().await()
+            val gems = account.get("gems") as? Map<*, *> ?: emptyMap<Any, Any>()
+            val inventory = account.get("inventory") as? Map<*, *> ?: emptyMap<Any, Any>()
+            val alreadyClean = (account.getLong("goldCoins") ?: 0L) == 0L &&
+                (account.getLong("silverCoins") ?: 0L) == 0L &&
+                gems.isEmpty() && inventory.isEmpty() &&
+                account.getBoolean("hasInitialEgg") != true &&
+                account.getBoolean("eggHatched") != true && petDocs.isEmpty()
+            if (alreadyClean) continue
+
+            var batch = db.batch()
+            var writes = 0
+            batch.update(account.reference, mapOf(
+                "goldCoins" to 0L,
+                "silverCoins" to 0L,
+                "gems" to emptyMap<String, Long>(),
+                "inventory" to emptyMap<String, Long>(),
+                "hasInitialEgg" to false,
+                "eggHatched" to false,
+                "eggTapCount" to 0L,
+                "dailyEggTapCount" to 0L,
+                "eggTapDays" to 0L,
+                "lastEggTapDay" to "",
+                "eggReadingDays" to 0L,
+                "lastReadingDay" to "",
+                "dailyStreak" to 0L,
+                "lastDailyClaimDay" to "",
+                "gamePrivilegesRemoved" to true,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
+            writes++
+
+            val profileRef = db.collection("academy_profiles").document(account.id)
+            val profile = profileRef.get().await()
+            if (profile.exists()) {
+                batch.update(profileRef, mapOf(
+                    "activePetName" to "",
+                    "activeCreatureId" to 0L,
+                    "activePetStage" to PetStage.BABY.name,
+                    "activePetStars" to 1L,
+                    "activePetPower" to 10L,
+                    "activePetDefence" to 10L,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+                writes++
+            }
+
+            for (pet in petDocs.documents) {
+                if (writes >= 450) {
+                    batch.commit().await()
+                    batch = db.batch()
+                    writes = 0
+                }
+                batch.delete(pet.reference)
+                writes++
+            }
+            if (writes > 0) batch.commit().await()
         }
     }
 
