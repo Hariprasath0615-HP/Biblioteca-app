@@ -35,6 +35,7 @@ import com.example.model.*
 import com.example.ui.components.EmptyStateRpg
 import com.example.ui.components.MessengerAnimalIllustration
 import com.example.ui.components.RpgButton
+import com.example.ui.components.RpgAmbientBackdrop
 import com.example.ui.components.RpgCard
 import com.example.ui.screens.*
 import com.example.ui.theme.BiblioticaTheme
@@ -440,6 +441,7 @@ private fun AuthenticatedBiblioticaShell(
                             }
                         ) { innerPadding ->
                             Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                RpgAmbientBackdrop(Modifier.matchParentSize())
                                 when (currentDest) {
                                     AppDestination.WORLD -> AcademyWorldScreen(
                                         user = account,
@@ -487,6 +489,12 @@ private fun AuthenticatedBiblioticaShell(
                                         onHatchEgg = { speciesId, nick, overrideReady ->
                                             vm.runAction({ vm.repo.hatchInitialEgg(account, speciesId, nick, overrideReady) }, "Your Magical Egg hatched!")
                                         },
+                                        onHatchPurchasedEgg = { nick ->
+                                            vm.runAction({ vm.repo.completePurchasedEggHatch(account, nick) }, "Your new companion hatched!")
+                                        },
+                                        onUseHatchingBooster = {
+                                            vm.runAction({ vm.repo.useHatchingBooster(account) })
+                                        },
                                         onSwitchPet = { pet ->
                                             vm.runAction({ vm.repo.switchActivePet(pets, pet) }, "${pet.nickname} is now your active companion!")
                                         },
@@ -501,7 +509,8 @@ private fun AuthenticatedBiblioticaShell(
                                     AppDestination.ALBUM -> CreatureAlbumScreen(
                                         ownedPets = pets,
                                         favourites = favourites,
-                                        onToggleFavourite = vm::toggleFavouriteCreature
+                                        onToggleFavourite = vm::toggleFavouriteCreature,
+                                        defeatedBossIds = account.defeatedBossIds.toSet()
                                     )
 
                                     AppDestination.MARKET -> StoreAndVaultScreen(
@@ -517,6 +526,15 @@ private fun AuthenticatedBiblioticaShell(
                                         },
                                         onOpenMysteryChest = {
                                             vm.runAction({ vm.arenaRepo.openMysteryChest(account) })
+                                        },
+                                        onOpenRarityChest = { chestId ->
+                                            vm.runAction({ vm.repo.openRarityChest(account, chestId) }, "Rarity chest opened!")
+                                        },
+                                        onBeginEggHatch = { eggId ->
+                                            vm.runAction({ vm.repo.beginPurchasedEggHatch(account, eggId) }, "Egg placed in your bird nest!")
+                                        },
+                                        onUseHatchingBooster = {
+                                            vm.runAction({ vm.repo.useHatchingBooster(account) })
                                         },
                                         onUseVaultItemOnPet = { itemId ->
                                             if (itemId.startsWith("egg_")) {
