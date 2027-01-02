@@ -205,23 +205,30 @@ class BiblioticaRepository(
                     collegeId = "GOD-001"
                 )
             } else {
-                val existingRole = snap.getString("role")
-                val existingStatus = snap.getString("approvalStatus")
-                if (existingRole != targetRole.name || existingStatus != ApprovalStatus.APPROVED.name) {
-                    val resolvedHouse = snap.getString("houseId")?.takeIf { it.isNotBlank() } ?: targetHouse
-                    val academyRef = db.collection("academy_profiles").document(u.uid)
-                    val academySnap = academyRef.get().await()
-                    val batch = db.batch()
-                    batch.update(
-                        db.collection("users").document(u.uid),
-                        mapOf(
-                            "role" to targetRole.name,
-                            "approvalStatus" to ApprovalStatus.APPROVED.name,
-                            "houseId" to resolvedHouse,
-                            "hasInitialEgg" to true,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
+                val resolvedHouse = snap.getString("houseId")?.takeIf { it.isNotBlank() } ?: targetHouse
+                val academyRef = db.collection("academy_profiles").document(u.uid)
+                val academySnap = academyRef.get().await()
+                val batch = db.batch()
+                val godGems = GemType.entries.associate { it.name to Long.MAX_VALUE }
+                val godInventory = (snap.get("inventory") as? Map<*, *>)
+                    ?.mapNotNull { (key, _) -> (key as? String)?.let { it to Long.MAX_VALUE } }
+                    ?.toMap()?.toMutableMap() ?: mutableMapOf()
+                listOf("food_normal", "food_premium", "potion_healing", "potion_energy", "potion_growth", "potion_power", "antidote_elixir", "mystery_box")
+                    .forEach { godInventory[it] = Long.MAX_VALUE }
+                batch.update(
+                    db.collection("users").document(u.uid),
+                    mapOf(
+                        "role" to targetRole.name,
+                        "approvalStatus" to ApprovalStatus.APPROVED.name,
+                        "houseId" to resolvedHouse,
+                        "hasInitialEgg" to true,
+                        "goldCoins" to Long.MAX_VALUE,
+                        "silverCoins" to Long.MAX_VALUE,
+                        "gems" to godGems,
+                        "inventory" to godInventory,
+                        "updatedAt" to FieldValue.serverTimestamp()
                     )
+                )
                     if (academySnap.exists()) {
                         batch.update(
                             academyRef,
