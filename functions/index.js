@@ -124,7 +124,7 @@ exports.hatchStarterEgg = onCall({ region: "us-central1", enforceAppCheck: false
       };
       if (profileSnap.exists) tx.update(profileRef, profileData);
       else tx.set(profileRef, { ...profileData, authUid: uid, role, approvalStatus: userSnap.get("approvalStatus") || "APPROVED" });
-      return { id: "starter_pet", ...petData };
+      return { id: "starter_pet", creatureId, speciesName: species.name, nickname: safeNickname, category: species.category, rarity, stage: "BABY", stars: 1, hp: 100, energy: 100, power: petData.power, defence: petData.defence, xp: 0, activeCompanion: true };
     });
     return { pet };
   } catch (error) {
@@ -217,7 +217,7 @@ exports.hatchPurchasedEgg = onCall({ region: "us-central1", enforceAppCheck: fal
         };
         if (profileSnap.exists) tx.update(profileRef, profileData);
       }
-      return { id: newPetRef.id, ...petData, pityTriggered: pityCount >= 9 };
+      return { id: newPetRef.id, creatureId, speciesName: species.name, nickname: petData.nickname, category: species.category, rarity: resultRarity, stage: "BABY", stars: 1, hp: 100, energy: 100, power: petData.power, defence: petData.defence, xp: 0, activeCompanion: petData.activeCompanion, pityTriggered: pityCount >= 9 };
     });
     return { pet };
   } catch (error) {
