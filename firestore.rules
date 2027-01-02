@@ -238,13 +238,13 @@ service cloud.firestore {
     match /admins/{userId} {
       allow get: if isOwner(userId) || isLibrarian() || isAdmin();
       allow list: if isLibrarian() || isAdmin();
-      allow create, update, delete: if (isGod() || isAdmin()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+      allow create, update, delete: if isGod() && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
     }
 
     match /librarians/{userId} {
       allow get: if isOwner(userId) || isLibrarian() || isAdmin();
       allow list: if isLibrarian() || isAdmin();
-      allow create, update, delete: if (isGod() || isAdmin()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+      allow create, update, delete: if isGod() && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
     }
 
     // --- SECRET GOD AUDIT LOGS (Hidden from Admin & Normal Users) ---
@@ -313,6 +313,7 @@ service cloud.firestore {
                          (isAdmin() &&
                           existing().email != 'hariprasath0615@gmail.com' &&
                           !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
+                          (incoming().role == existing().role || incoming().role in ['STUDENT', 'STAFF']) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'housePoints', 'displayName', 'department', 'hasInitialEgg', 'updatedAt'])) ||
                          (isLibrarian() &&
                           existing().role in ['STUDENT', 'STAFF'] &&
