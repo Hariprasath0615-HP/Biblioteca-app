@@ -321,12 +321,10 @@ service cloud.firestore {
                           ((existing().role == 'STUDENT' &&
                             incoming().diff(existing()).affectedKeys().hasOnly([
                               'displayName', 'department', 'collegeId', 'goldCoins', 'silverCoins', 'gems', 'inventory',
-                              'hasInitialEgg', 'eggHatched', 'eggTapCount', 'dailyEggTapCount', 'eggTapDays', 'lastEggTapDay',
-                              'eggReadingDays', 'lastReadingDay', 'dailyStreak', 'lastDailyClaimDay',
-                              'sparringWins', 'sparringLosses', 'sparringRating', 'dailySparCount', 'lastSparDay',
-                              'dungeonVictories', 'housePoints', 'avatarId', 'avatarFrame', 'activeBorrowCount',
-                              'activeHatchEggId', 'activeHatchRarity', 'activeHatchCreatureId', 'activeHatchTapCount',
-                              'activeHatchDailyTapCount', 'activeHatchTapDay', 'activeHatchBoosters', 'defeatedBossIds',
+                              'hasInitialEgg', 'eggHatched', 'eggReadingDays', 'lastReadingDay',
+                              'dailyStreak', 'lastDailyClaimDay', 'sparringWins', 'sparringLosses',
+                              'sparringRating', 'dailySparCount', 'lastSparDay', 'dungeonVictories',
+                              'housePoints', 'avatarId', 'avatarFrame', 'activeBorrowCount', 'defeatedBossIds',
                               'fineDueInr', 'finePaidInr', 'updatedAt'
                             ])) ||
                            (existing().role in ['STAFF', 'LIBRARIAN', 'ADMIN'] &&
