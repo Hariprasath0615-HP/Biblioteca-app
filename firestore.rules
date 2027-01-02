@@ -100,7 +100,7 @@ service cloud.firestore {
              data.get('activeHatchRarity', '') is string && data.get('activeHatchRarity', '') in ['', 'COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'] &&
              data.get('activeHatchCreatureId', 0) is int && data.get('activeHatchCreatureId', 0) >= 0 && data.get('activeHatchCreatureId', 0) <= 1050 &&
              data.get('activeHatchTapCount', 0) is int && data.get('activeHatchTapCount', 0) >= 0 && data.get('activeHatchTapCount', 0) <= 140 &&
-             data.get('activeHatchDailyTapCount', 0) is int && data.get('activeHatchDailyTapCount', 0) >= 0 && data.get('activeHatchDailyTapCount', 0) <= 20 &&
+             data.get('activeHatchDailyTapCount', 0) is int && data.get('activeHatchDailyTapCount', 0) >= 0 && (isGod() || data.get('activeHatchDailyTapCount', 0) <= 20) &&
              data.get('activeHatchTapDay', '') is string && data.get('activeHatchTapDay', '').size() <= 10 &&
              data.get('activeHatchBoosters', 0) is int && data.get('activeHatchBoosters', 0) >= 0 && data.get('activeHatchBoosters', 0) <= 4 &&
              data.get('defeatedBossIds', []) is list && data.get('defeatedBossIds', []).size() <= 160 &&
