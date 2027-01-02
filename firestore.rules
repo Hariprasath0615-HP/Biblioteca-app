@@ -546,14 +546,6 @@ service cloud.firestore {
     }
   }
 }
-) &&
-         incoming().get('effectType', '') == existing().get('effectType', '') &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
-         incoming().stock is int && incoming().stock >= 0 &&
-         incoming().stock < existing().stock)
-      );
-    }
-
     match /app_config/{configId} {
       allow get, list: if isSignedIn();
       allow create, update, delete: if isAdmin() || isGod();
