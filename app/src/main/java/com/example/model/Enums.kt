@@ -130,7 +130,7 @@ enum class CreatureElement(val label: String, val symbol: String, val color: Col
                 1047 -> ARCANE; 1048 -> TIDE; 1049 -> SHADOW; 1050 -> FLAME
                 else -> null
             }
-            return signature ?: entries[(id * 7 + category.ordinal * 3).floorMod(entries.size)]
+            return signature ?: entries[(id * 7 + category.ordinal * 3) % entries.size]
         }
     }
 }
