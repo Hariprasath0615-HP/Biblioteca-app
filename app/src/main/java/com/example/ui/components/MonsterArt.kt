@@ -164,7 +164,7 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
             // 5. Face (skip details for undiscovered silhouette, show cute ? glint instead)
             if (!isSilhouette) {
                 drawFace(species.eyeStyle, condition, reaction, cx, headCy, headR, accentColor, outline, strokeW)
-                drawMythicAnatomy(species.id, cx, headCy, headR, bodyColor, bellyColor, accentColor, outline, strokeW)
+                drawSignatureDetails(species.id, cx, headCy, headR, bodyColor, bellyColor, accentColor, outline, strokeW)
                 if (hasAccessory) {
                     // Velvet Scholar Ribbon
                     drawOval(
@@ -199,8 +199,8 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
 }
 
 
-/** Individually authored anatomy accents for the mythology-inspired signature species. */
-private fun DrawScope.drawMythicAnatomy(
+/** Small signature details make original species recognizable beyond their palette. */
+private fun DrawScope.drawSignatureDetails(
     speciesId: Int,
     cx: Float,
     headCy: Float,
@@ -212,77 +212,90 @@ private fun DrawScope.drawMythicAnatomy(
     stroke: Float
 ) {
     when (speciesId) {
-        1031 -> { // Yazhi: leonine temple guardian with visible ivory tusks and a mane
+        1031 -> { // Puffalo: cloud puffs
+            for (side in listOf(-1f, 1f)) drawCircle(light, headR * 0.28f, Offset(cx + side * headR * 0.72f, headCy + headR * 0.48f))
+        }
+        1032 -> { // Emberkit: warm cheek tufts
+            for (side in listOf(-1f, 1f)) drawCircle(accent, headR * 0.16f, Offset(cx + side * headR * 0.68f, headCy + headR * 0.38f))
+        }
+        1033, 1048 -> { // Bloopfin / Coraloo: gill and fin marks
             for (side in listOf(-1f, 1f)) {
-                drawCircle(accent, headR * 0.19f, Offset(cx + side * headR * 0.82f, headCy + headR * 0.22f))
-                val tusk = Path().apply {
-                    moveTo(cx + side * headR * 0.48f, headCy + headR * 0.38f)
-                    quadraticTo(cx + side * headR * 0.78f, headCy + headR * 0.95f, cx + side * headR * 0.62f, headCy + headR * 0.08f)
+                repeat(3) { n -> drawLine(accent, Offset(cx + side * headR * 0.68f, headCy + headR * (0.12f + n * 0.13f)), Offset(cx + side * headR * 0.88f, headCy + headR * (0.18f + n * 0.13f)), strokeWidth = stroke, cap = StrokeCap.Round) }
+            }
+        }
+        1034, 1046 -> { // Mossmunk / Bramblepup: leaf or soft quill details
+            for (side in listOf(-1f, 1f)) {
+                val leaf = Path().apply {
+                    moveTo(cx + side * headR * 0.25f, headCy - headR * 0.72f)
+                    quadraticTo(cx + side * headR * 0.95f, headCy - headR * 1.05f, cx + side * headR * 0.72f, headCy - headR * 0.35f)
+                    quadraticTo(cx + side * headR * 0.4f, headCy - headR * 0.32f, cx + side * headR * 0.25f, headCy - headR * 0.72f)
                 }
-                drawPath(tusk, light, style = Stroke(stroke * 1.8f, cap = StrokeCap.Round))
+                drawPath(leaf, accent)
+                drawLine(light, Offset(cx + side * headR * 0.3f, headCy - headR * 0.68f), Offset(cx + side * headR * 0.68f, headCy - headR * 0.4f), strokeWidth = stroke * 0.65f)
             }
         }
-        1032, 1038, 1040, 1047, 1050 -> { // Distinct beak and feathered-bird face
-            val beak = Path().apply {
-                moveTo(cx - headR * 0.16f, headCy + headR * 0.16f)
-                lineTo(cx + headR * 0.16f, headCy + headR * 0.16f)
-                lineTo(cx, headCy + headR * 0.48f)
+        1035, 1047 -> { // Starwhisk / Lullabell: glowing forehead jewel
+            drawCircle(accent, headR * 0.18f, Offset(cx, headCy - headR * 0.72f))
+            drawCircle(Color.White.copy(alpha = 0.8f), headR * 0.07f, Offset(cx - headR * 0.05f, headCy - headR * 0.77f))
+        }
+        1036, 1042 -> { // Shellby / Pebblit: shell or pebble badge
+            drawOval(light, Offset(cx - headR * 0.48f, headCy + headR * 0.42f), Size(headR * 0.96f, headR * 0.36f))
+            drawOval(outline.copy(alpha = 0.5f), Offset(cx - headR * 0.48f, headCy + headR * 0.42f), Size(headR * 0.96f, headR * 0.36f), style = Stroke(stroke * 0.65f))
+        }
+        1037 -> { // Twizzle: two feather crests
+            for (side in listOf(-1f, 1f)) {
+                val feather = Path().apply {
+                    moveTo(cx + side * headR * 0.12f, headCy - headR * 0.75f)
+                    quadraticTo(cx + side * headR * 0.8f, headCy - headR * 1.4f, cx + side * headR * 0.55f, headCy - headR * 0.45f)
+                    close()
+                }
+                drawPath(feather, accent)
+            }
+        }
+        1038 -> { // Cinnabun: cinnamon swirl nose
+            drawCircle(light, headR * 0.22f, Offset(cx, headCy + headR * 0.34f))
+            drawArc(accent, 20f, 300f, false, Offset(cx - headR * 0.16f, headCy + headR * 0.18f), Size(headR * 0.32f, headR * 0.32f), style = Stroke(stroke))
+        }
+        1039 -> { // Prismole: crystal nose
+            val gem = Path().apply {
+                moveTo(cx, headCy + headR * 0.18f)
+                lineTo(cx + headR * 0.18f, headCy + headR * 0.35f)
+                lineTo(cx, headCy + headR * 0.54f)
+                lineTo(cx - headR * 0.18f, headCy + headR * 0.35f)
                 close()
             }
-            drawPath(beak, accent)
-            drawPath(beak, outline, style = Stroke(stroke * 0.7f))
+            drawPath(gem, accent)
+            drawPath(gem, outline, style = Stroke(stroke * 0.6f))
+        }
+        1040 -> { // Petalyn: petal cheek marks
+            for (side in listOf(-1f, 1f)) repeat(3) { n ->
+                drawOval(accent.copy(alpha = 0.82f), Offset(cx + side * headR * (0.55f + n * 0.08f), headCy + headR * (0.25f + n * 0.08f)), Size(headR * 0.14f, headR * 0.23f))
+            }
+        }
+        1041 -> { // Noodlebug: tiny feelers
             for (side in listOf(-1f, 1f)) {
-                drawOval(light.copy(alpha = 0.85f), Offset(cx + side * headR * 0.92f, headCy - headR * 0.55f), Size(headR * 0.32f, headR * 0.82f))
+                drawLine(accent, Offset(cx + side * headR * 0.36f, headCy - headR * 0.7f), Offset(cx + side * headR * 0.62f, headCy - headR * 1.12f), strokeWidth = stroke * 1.3f, cap = StrokeCap.Round)
+                drawCircle(accent, headR * 0.1f, Offset(cx + side * headR * 0.62f, headCy - headR * 1.12f))
             }
         }
-        1033 -> { // Airavata: unmistakable elephant trunk and tusks
-            val trunk = Path().apply {
-                moveTo(cx, headCy + headR * 0.15f)
-                cubicTo(cx - headR * 0.12f, headCy + headR * 0.62f, cx + headR * 0.34f, headCy + headR * 0.72f, cx + headR * 0.18f, headCy + headR * 0.94f)
-            }
-            drawPath(trunk, body, style = Stroke(headR * 0.23f, cap = StrokeCap.Round))
-            drawPath(trunk, outline, style = Stroke(stroke, cap = StrokeCap.Round))
-            for (side in listOf(-1f, 1f)) {
-                drawLine(light, Offset(cx + side * headR * 0.43f, headCy + headR * 0.25f), Offset(cx + side * headR * 0.7f, headCy + headR * 0.02f), strokeWidth = stroke * 2f, cap = StrokeCap.Round)
-            }
+        1043 -> { // Frostmew: frosted nose
+            drawCircle(light, headR * 0.13f, Offset(cx, headCy + headR * 0.34f))
         }
-        1037, 1045 -> { // Twin-headed bird / three-headed guardian: unmistakable extra faces
-            val count = if (speciesId == 1037) 1 else 2
-            for (side in if (count == 1) listOf(-1f) else listOf(-1f, 1f)) {
-                val head = Offset(cx + side * headR * 1.02f, headCy + headR * 0.12f)
-                drawCircle(body, headR * 0.43f, head)
-                drawCircle(outline, headR * 0.43f, head, style = Stroke(stroke))
-                drawCircle(outline, headR * 0.055f, Offset(head.x - headR * 0.13f, head.y))
-                drawCircle(outline, headR * 0.055f, Offset(head.x + headR * 0.13f, head.y))
+        1044 -> { // Drizzlewing: droplet crest
+            val drop = Path().apply {
+                moveTo(cx, headCy - headR * 1.05f)
+                quadraticTo(cx + headR * 0.48f, headCy - headR * 0.48f, cx, headCy - headR * 0.38f)
+                quadraticTo(cx - headR * 0.48f, headCy - headR * 0.48f, cx, headCy - headR * 1.05f)
             }
+            drawPath(drop, accent)
         }
-        1034, 1036, 1048 -> { // Aquatic and serpent guardians: fin/scale highlights
-            for (i in -1..1) {
-                drawArc(accent, 205f, 125f, false,
-                    Offset(cx - headR * 0.8f, headCy + headR * (0.2f + i * 0.12f)),
-                    Size(headR * 1.6f, headR * 0.55f),
-                    style = Stroke(stroke * 1.2f, cap = StrokeCap.Round))
-            }
+        1045, 1049 -> { // Duskpaws / Mallowisp: soft glowing freckles
+            for (side in listOf(-1f, 1f)) drawCircle(accent, headR * 0.09f, Offset(cx + side * headR * 0.72f, headCy + headR * 0.42f))
         }
-        1039 -> { // Qilin: forehead jewel
-            drawCircle(MutedGold, headR * 0.19f, Offset(cx, headCy - headR * 0.73f))
-            drawCircle(Color.White.copy(alpha = 0.7f), headR * 0.07f, Offset(cx - headR * 0.05f, headCy - headR * 0.78f))
-        }
-        1046 -> { // Ammit: crocodilian jaw
-            val jaw = Path().apply {
-                moveTo(cx - headR * 0.48f, headCy + headR * 0.3f)
-                quadraticTo(cx, headCy + headR * 0.86f, cx + headR * 0.56f, headCy + headR * 0.27f)
-                lineTo(cx + headR * 0.42f, headCy + headR * 0.53f)
-                quadraticTo(cx, headCy + headR * 0.7f, cx - headR * 0.42f, headCy + headR * 0.53f)
-                close()
-            }
-            drawPath(jaw, light)
-            drawPath(jaw, outline, style = Stroke(stroke))
-            for (i in -1..1) drawCircle(outline, headR * 0.045f, Offset(cx + i * headR * 0.2f, headCy + headR * 0.45f))
-        }
-        1049 -> { // Baku: soft tapir-like muzzle
-            drawOval(light, Offset(cx - headR * 0.24f, headCy + headR * 0.2f), Size(headR * 0.48f, headR * 0.58f))
-            drawOval(outline, Offset(cx - headR * 0.24f, headCy + headR * 0.2f), Size(headR * 0.48f, headR * 0.58f), style = Stroke(stroke * 0.8f))
+        1050 -> { // Tumblet: tiny dragon muzzle
+            drawOval(light, Offset(cx - headR * 0.27f, headCy + headR * 0.2f), Size(headR * 0.54f, headR * 0.42f))
+            drawCircle(outline, headR * 0.035f, Offset(cx - headR * 0.11f, headCy + headR * 0.38f))
+            drawCircle(outline, headR * 0.035f, Offset(cx + headR * 0.11f, headCy + headR * 0.38f))
         }
     }
 }
