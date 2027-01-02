@@ -79,6 +79,15 @@ fun StoreAndVaultScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 CurrencyStrip(user = user)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    StorePromiseChip("Surprise hatch", Modifier.weight(1f))
+                    StorePromiseChip("No pet sales", Modifier.weight(1f))
+                    StorePromiseChip("Pity system", Modifier.weight(1f))
+                }
             }
         }
 
@@ -106,6 +115,26 @@ fun StoreAndVaultScreen(
                         }
                     }
                 }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Choose your discovery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                            Text("Each egg holds a surprise companion.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(
+                                "${filteredStore.size} eggs",
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 items(filteredStore, key = { it.id }) { item ->
                     val rarity = PetRarity.fromRaw(item.rarity)
                     val ownedQty = user.itemCount(item.id)
@@ -117,13 +146,20 @@ fun StoreAndVaultScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(112.dp)
-                                    .height(142.dp)
+                                    .width(120.dp)
+                                    .height(150.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(Brush.verticalGradient(listOf(rarity.color.copy(alpha = 0.24f), rarity.color.copy(alpha = 0.08f)))),
+                                    .background(Brush.verticalGradient(listOf(rarity.color.copy(alpha = 0.30f), rarity.color.copy(alpha = 0.07f))))
+                                    .border(BorderStroke(1.dp, rarity.color.copy(alpha = 0.42f)), RoundedCornerShape(20.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                EggRarityIllustration(rarity = rarity, modifier = Modifier.size(112.dp))
+                                EggRarityIllustration(rarity = rarity, modifier = Modifier.size(120.dp))
+                                Icon(
+                                    Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = rarity.color.copy(alpha = 0.65f),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(9.dp).size(17.dp)
+                                )
                                 Surface(
                                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
                                     shape = RoundedCornerShape(50),
@@ -182,10 +218,14 @@ fun StoreAndVaultScreen(
                             }.joinToString(" + ").ifBlank { "Free" }
                             Column(Modifier.weight(1f)) {
                                 Text(costParts, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                                Text("Stock: ${item.stock}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    if (item.stock > 0L) "Available stock: ${item.stock}" else "Currently sold out",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (item.stock > 0L) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                                )
                             }
                             RpgButton(
-                                text = "Buy Egg",
+                                text = if (item.stock > 0L) "Buy Egg" else "Sold Out",
                                 icon = Icons.Filled.ShoppingBag,
                                 onClick = { onBuyItem(item) },
                                 enabled = item.stock > 0L,
@@ -308,5 +348,25 @@ fun StoreAndVaultScreen(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun StorePromiseChip(label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.30f))
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
