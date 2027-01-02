@@ -104,7 +104,8 @@ test("Only Students and God can read or create pets", async () => {
     rarity: "COMMON", stage: "BABY", stars: 1, hp: 100, power: 12, defence: 10,
     xp: 0, activeCompanion: true, createdAt: now, updatedAt: now
   };
-  await assertSucceeds(studentDb.collection("users").doc(STUDENT_UID).collection("pets").doc("starter_pet").set(starterPet));
+  // Starter pets are created only by the trusted hatch callable (Admin SDK bypasses client rules).
+  await assertFails(studentDb.collection("users").doc(STUDENT_UID).collection("pets").doc("starter_pet").set(starterPet));
   await assertFails(librarianDb.collection("users").doc(LIBRARIAN_UID).collection("pets").get());
   await assertFails(adminDb.collection("users").doc(ADMIN_UID).collection("pets").get());
   await assertFails(librarianDb.collection("users").doc(LIBRARIAN_UID).collection("pets").doc("starter_pet").set({
