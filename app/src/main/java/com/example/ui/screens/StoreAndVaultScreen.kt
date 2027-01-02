@@ -297,7 +297,15 @@ fun StoreAndVaultScreen(
             }
 
             2 -> {
-                val ownedEntries = user.inventory.entries.filter { it.value > 0L }.toList()
+                val ownedEntries = if (isVerifiedGod) {
+                    (user.inventory.keys + storeItems.map { it.id } + listOf(
+                        "mystery_box", "food_normal", "food_premium", "potion_healing", "potion_energy",
+                        "potion_growth", "potion_power", "potion_defence", "potion_dungeon", "antidote_elixir",
+                        "accessory_crown", "creature_token"
+                    )).distinct().map { it to Long.MAX_VALUE }
+                } else {
+                    user.inventory.entries.filter { it.value > 0L }.map { it.key to it.value }
+                }
                 item {
                     RpgCard(modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -365,7 +373,7 @@ fun StoreAndVaultScreen(
                                 } else if (isEgg) {
                                     RpgButton(
                                         text = "Place in Nest",
-                                        icon = Icons.Filled.Egg,
+                                        icon = Icons.Filled.AutoAwesome,
                                         onClick = { onBeginEggHatch(itemId) },
                                         enabled = isVerifiedGod || qty > 0L,
                                         testTag = "vault_incubate_$itemId"
@@ -373,7 +381,7 @@ fun StoreAndVaultScreen(
                                 } else if (isBooster) {
                                     RpgButton(
                                         text = "Apply Booster",
-                                        icon = Icons.Filled.FlashOn,
+                                        icon = Icons.Filled.Bolt,
                                         onClick = onUseHatchingBooster,
                                         enabled = user.activeHatchEggId.isNotBlank() && (isVerifiedGod || qty > 0L),
                                         testTag = "vault_use_hatching_booster"
