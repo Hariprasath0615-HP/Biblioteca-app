@@ -1110,22 +1110,25 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
-            val adminRef = db.collection("admins").document(target.authUid)
-            val libRef = db.collection("librarians").document(target.authUid)
-            when (newRole) {
-                UserRole.ADMIN -> {
-                    batch.set(adminRef, mapOf("active" to true))
-                    batch.delete(libRef)
-                }
-
-                UserRole.LIBRARIAN -> {
-                    batch.set(libRef, mapOf("active" to true))
-                    batch.delete(adminRef)
-                }
-
-                UserRole.STUDENT, UserRole.STAFF, UserRole.GOD -> {
-                    batch.delete(adminRef)
-                    batch.delete(libRef)
+            // Role-marker collections are privileged. Only the verified God flow
+            // may create or remove these documents; librarian verification only
+            // approves STUDENT/STAFF accounts and never writes role markers.
+            if (base.isVerifiedGodSession()) {
+                val adminRef = db.collection("admins").document(target.authUid)
+                val libRef = db.collection("librarians").document(target.authUid)
+                when (newRole) {
+                    UserRole.ADMIN -> {
+                        batch.set(adminRef, mapOf("active" to true))
+                        batch.delete(libRef)
+                    }
+                    UserRole.LIBRARIAN -> {
+                        batch.set(libRef, mapOf("active" to true))
+                        batch.delete(adminRef)
+                    }
+                    UserRole.STUDENT, UserRole.STAFF, UserRole.GOD -> {
+                        batch.delete(adminRef)
+                        batch.delete(libRef)
+                    }
                 }
             }
             batch.set(
