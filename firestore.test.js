@@ -468,14 +468,15 @@ test("All non-God users register as PENDING STUDENT; Librarians verify and assig
   await assertFails(libDb.collection("librarians").doc(studentUid).set({ active: true }));
   await assertFails(libDb.collection("admins").doc(studentUid).set({ active: true }));
 
-  // Admin CAN promote a user to LIBRARIAN/ADMIN and manage markers
+  // Admin can assign only basic roles; privileged role markers remain God-only.
   await assertSucceeds(
     adminDb.collection("users").doc(studentUid).update({
-      role: "ADMIN",
+      role: "STAFF",
       updatedAt: new Date(Date.now() - 500),
     })
   );
-  await assertSucceeds(adminDb.collection("admins").doc(studentUid).set({ active: true }));
+  await assertFails(adminDb.collection("admins").doc(studentUid).set({ active: true }));
+  await assertFails(adminDb.collection("librarians").doc(studentUid).set({ active: true }));
 
   // Neither Librarian nor Admin can modify the God account or its role marker
   await assertFails(
