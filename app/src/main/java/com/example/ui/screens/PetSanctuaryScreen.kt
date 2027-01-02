@@ -319,6 +319,28 @@ fun PetSanctuaryScreen(
             }
         }
 
+        if (activePet != null) {
+            item {
+                val previewSpecies = CreatureCatalog.getById(activePet.creatureId.toInt())
+                RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = MutedGold.copy(alpha = 0.72f)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("3D COMPANION STUDIO", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "Live Filament rendering • physically based materials • studio image lighting",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FilamentCreaturePreview(species = previewSpecies)
+                        Text(
+                            "This is the first real-time 3D preview. The illustrated companion above remains the main pet artwork while custom animated GLB creatures are prepared.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
         // Egg Hatching Controls (Tapping Only: 20/day, 140 total) OR Active Pet Stats & Care
         if (isIncubating) {
             item {
