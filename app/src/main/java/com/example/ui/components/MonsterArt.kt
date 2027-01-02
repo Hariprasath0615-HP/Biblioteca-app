@@ -607,9 +607,64 @@ private fun DrawScope.drawWings(
         quadraticTo(cx + bw * 1.25f * span, cy - bh * 0.75f * span, cx + bw * 1.05f * span, cy + bh * 0.18f)
         close()
     }
-    val fill = if (type == WingType.DRAGON_BAT || type == WingType.CRYSTAL_SHARD) accentColor.copy(alpha = 0.85f) else wingColor
-    drawPath(leftWing, fill); drawPath(leftWing, outline, style = Stroke(strokeW, join = StrokeJoin.Round))
-    drawPath(rightWing, fill); drawPath(rightWing, outline, style = Stroke(strokeW, join = StrokeJoin.Round))
+    val crystalOrBat = type == WingType.DRAGON_BAT || type == WingType.CRYSTAL_SHARD
+    val fill = if (crystalOrBat) accentColor else wingColor
+    val shadedFill = Brush.linearGradient(
+        colors = listOf(Color.White.copy(alpha = 0.34f), fill.copy(alpha = 0.94f), fill.copy(alpha = 0.72f)),
+        start = Offset(cx - bw, cy - bh),
+        end = Offset(cx + bw, cy + bh)
+    )
+    drawPath(leftWing, shadedFill)
+    drawPath(rightWing, shadedFill)
+
+    // Each wing family gets its own readable structure instead of a flat triangle.
+    for (side in listOf(-1f, 1f)) {
+        when (type) {
+            WingType.FEATHERED -> {
+                for (feather in 0..3) {
+                    val rootX = cx + side * bw * (0.30f + feather * 0.10f)
+                    val tipX = cx + side * bw * (0.72f + feather * 0.10f) * span
+                    val rootY = cy - bh * (0.02f + feather * 0.07f)
+                    val tipY = cy + bh * (0.16f - feather * 0.18f) * span
+                    drawLine(Color.White.copy(alpha = 0.52f), Offset(rootX, rootY), Offset(tipX, tipY), strokeW * 0.72f, cap = StrokeCap.Round)
+                }
+            }
+            WingType.DRAGON_BAT -> {
+                for (rib in 0..3) {
+                    val rootX = cx + side * bw * 0.34f
+                    val rootY = cy - bh * 0.08f
+                    val endX = cx + side * bw * (0.52f + rib * 0.16f) * span
+                    val endY = cy + bh * (0.12f - rib * 0.16f) * span
+                    drawLine(outline.copy(alpha = 0.62f), Offset(rootX, rootY), Offset(endX, endY), strokeW * 0.75f, cap = StrokeCap.Round)
+                }
+            }
+            WingType.BUTTERFLY_FAIRY -> {
+                val vein = Path().apply {
+                    moveTo(cx + side * bw * 0.36f, cy - bh * 0.04f)
+                    quadraticTo(cx + side * bw * 0.82f, cy - bh * 0.42f * span, cx + side * bw * 0.98f * span, cy + bh * 0.12f)
+                }
+                drawPath(vein, Color.White.copy(alpha = 0.64f), style = Stroke(strokeW * 0.8f, cap = StrokeCap.Round))
+                drawCircle(Color.White.copy(alpha = 0.38f), bw * 0.045f, Offset(cx + side * bw * 0.72f, cy - bh * 0.18f))
+            }
+            WingType.CRYSTAL_SHARD -> {
+                val facet = Path().apply {
+                    moveTo(cx + side * bw * 0.35f, cy - bh * 0.08f)
+                    lineTo(cx + side * bw * 0.78f * span, cy - bh * 0.38f * span)
+                    lineTo(cx + side * bw * 0.82f * span, cy + bh * 0.10f)
+                    close()
+                }
+                drawPath(facet, Color.White.copy(alpha = 0.24f))
+                drawLine(Color.White.copy(alpha = 0.72f), Offset(cx + side * bw * 0.35f, cy - bh * 0.08f), Offset(cx + side * bw * 0.78f * span, cy - bh * 0.38f * span), strokeW * 0.8f)
+            }
+            WingType.WISPY_ETHEREAL -> {
+                drawLine(Color.White.copy(alpha = 0.48f), Offset(cx + side * bw * 0.38f, cy - bh * 0.06f), Offset(cx + side * bw * 0.96f * span, cy - bh * 0.22f), strokeW * 0.9f, cap = StrokeCap.Round)
+                drawCircle(accentColor.copy(alpha = 0.48f), bw * 0.055f, Offset(cx + side * bw * 0.82f * span, cy + bh * 0.02f))
+            }
+            WingType.NONE -> Unit
+        }
+    }
+    drawPath(leftWing, outline, style = Stroke(strokeW, join = StrokeJoin.Round))
+    drawPath(rightWing, outline, style = Stroke(strokeW, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.drawTail(
