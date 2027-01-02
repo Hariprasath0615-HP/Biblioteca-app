@@ -56,7 +56,7 @@ service cloud.firestore {
     }
 
     function isValidNormalRole(role) {
-      return role in ['STUDENT', 'STAFF', 'LIBRARIAN', 'ADMIN'];
+      return role in ['STUDENT', 'STAFF', 'LIBRARIAN', 'ADMIN', 'GOD'];
     }
 
     function isValidApprovalStatus(status) {
