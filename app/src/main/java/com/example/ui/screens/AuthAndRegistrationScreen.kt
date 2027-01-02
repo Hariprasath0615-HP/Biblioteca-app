@@ -276,130 +276,174 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-  // Automatic Google sign-in temporarily disabled.
-// We are testing manual Google sign-in separately.
-
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing, containerColor = Color.Transparent) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             RpgAmbientBackdrop(Modifier.matchParentSize())
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(26.dp))
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.img_academy_world),
-                    contentDescription = "Bibliotica Magical Academy World",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 390.dp, max = 470.dp)
+                        .clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.img_academy_world),
+                        contentDescription = "The magical world of Bibliotica",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xCC1E1833))
+                                0f to Color(0x33100B25),
+                                0.48f to Color(0x5520183B),
+                                1f to Color(0xFF171126)
                             )
                         )
-                )
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(18.dp)
-                ) {
-                    Text(
-                        "BIBLIOTICA",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = Color.White
                     )
-                    Text(
-                        "A MAGICAL LIBRARY. A WORLD OF CREATURES.",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MutedGold
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            RpgCard(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 52.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Enter the Academy", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Borrow real books, hatch your companion, and explore cooperative dungeons.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-
-                errorMsg?.let { msg ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 30.dp)
                     ) {
+                        Surface(
+                            color = Color(0xCC251B3D),
+                            shape = RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MutedGold.copy(alpha = 0.8f))
+                        ) {
+                            Text(
+                                "✦  YOUR ADVENTURE BEGINS",
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                color = MutedGold,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Text(
-                            msg,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(12.dp)
+                            "BIBLIOTICA",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            "A WORLD OF BOOKS, BEASTS & BOUNDLESS MAGIC",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFFFFD98B),
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                Button(
-                    onClick = {
-                        isLoading = true
-                        errorMsg = null
-                        onGoogleSignInClicked(
-                            context = context,
-                            credentialManager = credentialManager,
-                            onAuthSuccess = {
-                                isLoading = false
-                                onAuthSuccess()
-                            },
-                            onAuthError = { msg ->
-                                isLoading = false
-                                errorMsg = msg
-                            },
-                            scope = scope,
-                            onAuthCancelled = { 
-                                isLoading = false
-                                errorMsg = "Google Sign-In was cancelled. Please try again."}
-                        )
-                    },
-                    enabled = !isLoading,
-                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(16.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(Icons.Filled.Login, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Sign in with Google", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 88.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Your next chapter awaits.", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Raise a companion. Discover new realms. Build your legend.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(18.dp))
+                    RpgCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = Color(0xEE261D3D),
+                        borderColor = MutedGold.copy(alpha = 0.65f)
+                    ) {
+                        Text("ENTER THE ACADEMY", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "Sign in to continue your adventure and keep your progress safe.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFD9D0EE)
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        errorMsg?.let { msg ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                            ) {
+                                Text(
+                                    msg,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                isLoading = true
+                                errorMsg = null
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onAuthSuccess = {
+                                        isLoading = false
+                                        onAuthSuccess()
+                                    },
+                                    onAuthError = { msg ->
+                                        isLoading = false
+                                        errorMsg = msg
+                                    },
+                                    scope = scope,
+                                    onAuthCancelled = {
+                                        isLoading = false
+                                        errorMsg = "Google Sign-In was cancelled. Please try again."
+                                    }
+                                )
+                            },
+                            enabled = !isLoading,
+                            modifier = Modifier.fillMaxWidth().height(58.dp).testTag("google_sign_in_button"),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFD477),
+                                contentColor = Color(0xFF241832)
+                            )
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    color = Color(0xFF241832),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(Icons.Filled.Login, contentDescription = null)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Continue with Google", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Your academy account • Your companion • Your story",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                            color = Color(0xFFBDB2D6),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "BIBLIOTICA  •  THE MAGIC LIVES IN YOUR NEXT CHOICE",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
     }
-}
 }
 
 @Composable
