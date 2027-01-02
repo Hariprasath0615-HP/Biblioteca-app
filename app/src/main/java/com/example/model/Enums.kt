@@ -69,7 +69,7 @@ enum class PetCondition(val label: String, val color: Color) {
 }
 
 enum class CreatureCategory(val label: String) {
-    MYTHICAL("Mythical Monsters"),
+    MYTHICAL("Original Fantasy Companions"),
     DRAGONS("Dragons"),
     CATS_DOGS("Magical Cats & Dogs"),
     BIRDS("Birds"),
