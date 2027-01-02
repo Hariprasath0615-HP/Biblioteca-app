@@ -79,6 +79,15 @@ private fun CreatureSpeciesCatalogue(
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
+            RpgPageHero(
+                eyebrow = "SPECIES • ELEMENTS • DISCOVERY",
+                title = "Creature Codex",
+                subtitle = "${discoveredIds.size} of ${CreatureCatalog.TOTAL_CREATURES} companions discovered",
+                icon = Icons.Filled.CollectionsBookmark,
+                accent = MutedGold
+            )
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
             RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = MutedGold) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -274,6 +283,15 @@ private fun BossBestiaryCatalogue(defeatedBossIds: Set<String>, modifier: Modifi
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            RpgPageHero(
+                eyebrow = "160 GUARDIANS • 8 REALMS",
+                title = "Boss Bestiary",
+                subtitle = "${defeatedBossIds.size} guardians revealed • shadows conceal undiscovered bosses",
+                icon = Icons.Filled.Shield,
+                accent = MutedGold
+            )
+        }
         item(span = { GridItemSpan(maxLineSpan) }) {
             RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = MutedGold) {
                 Text("The Boss Bestiary", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
