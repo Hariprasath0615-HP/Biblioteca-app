@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -12,6 +14,9 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +75,9 @@ fun RpgButton(
         modifier = modifier
             .heightIn(min = 48.dp)
             .let { if (testTag.isNotEmpty()) it.testTag(testTag) else it },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(17.dp),
+        border = BorderStroke(1.dp, containerColor.copy(alpha = 0.75f)),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
     ) {
@@ -131,6 +138,12 @@ fun StatMeterBar(
     modifier: Modifier = Modifier
 ) {
     val ratio = (value.toFloat() / maxValue.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val reducedMotion = LocalReducedMotion.current
+    val displayedRatio by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 520),
+        label = "stat-meter-progress"
+    )
     Column(modifier = modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,7 +159,7 @@ fun StatMeterBar(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(ratio)
+                    .fillMaxWidth(displayedRatio)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
                     .background(Brush.horizontalGradient(listOf(barColor.copy(alpha = 0.8f), barColor)))
@@ -158,7 +171,7 @@ fun StatMeterBar(
 @Composable
 fun CurrencyStrip(user: UserAccount, modifier: Modifier = Modifier) {
     val totalGems = user.gems.values.sum()
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             shape = RoundedCornerShape(50),
             color = SoftGoldBg.copy(alpha = 0.85f),
