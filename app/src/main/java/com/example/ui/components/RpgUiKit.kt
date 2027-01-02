@@ -49,7 +49,8 @@ import com.example.ui.theme.*
 @Composable
 fun EggRarityIllustration(
     rarity: PetRarity,
-    modifier: Modifier = Modifier.size(116.dp)
+    modifier: Modifier = Modifier.size(116.dp),
+    element: CreatureElement? = null
 ) {
     val reducedMotion = LocalReducedMotion.current
     val floatTransition = rememberInfiniteTransition(label = "egg-idle-float")
@@ -72,6 +73,11 @@ fun EggRarityIllustration(
         PetRarity.EPIC -> listOf(Color(0xFFEBD9FF), Color(0xFF8050C8), Color(0xFFFFF0FF), Color(0xFFCB8BFF))
         PetRarity.LEGENDARY -> listOf(Color(0xFFFFE9A8), Color(0xFFB66B27), Color(0xFFFFF9D9), Color(0xFFFFD45E))
     }
+    // The creature's element changes the shell glaze, markings and aura while rarity keeps its trim.
+    val eggMain = element?.color ?: shellTop
+    val eggDeep = element?.color?.copy(alpha = 0.72f) ?: shellBottom
+    val eggAccent = element?.color?.copy(alpha = 0.86f) ?: accent
+    val eggGlow = element?.color ?: glow
     Canvas(
         modifier = modifier
             .offset(y = floatOffset.dp)
@@ -88,7 +94,7 @@ fun EggRarityIllustration(
         val eggW = w * 0.57f
         val eggH = h * 0.72f
         drawCircle(
-            brush = Brush.radialGradient(listOf(glow.copy(alpha = glowPulse * 0.62f), glow.copy(alpha = glowPulse * 0.14f), Color.Transparent), center = Offset(cx, cy), radius = w * 0.58f),
+            brush = Brush.radialGradient(listOf(eggGlow.copy(alpha = glowPulse * 0.62f), eggGlow.copy(alpha = glowPulse * 0.14f), Color.Transparent), center = Offset(cx, cy), radius = w * 0.58f),
             radius = w * 0.58f,
             center = Offset(cx, cy)
         )
@@ -104,12 +110,20 @@ fun EggRarityIllustration(
             cubicTo(cx - eggW * 0.61f, cy + eggH * 0.06f, cx - eggW * 0.42f, cy - eggH * 0.46f, cx, cy - eggH * 0.52f)
             close()
         }
-        drawPath(egg, brush = Brush.linearGradient(listOf(shellTop, shellBottom), start = Offset(cx - eggW * 0.5f, cy - eggH * 0.4f), end = Offset(cx + eggW * 0.4f, cy + eggH * 0.5f)))
+        drawPath(egg, brush = Brush.linearGradient(listOf(eggMain, eggDeep), start = Offset(cx - eggW * 0.5f, cy - eggH * 0.4f), end = Offset(cx + eggW * 0.4f, cy + eggH * 0.5f)))
         // A soft curved band and shell glints make the egg read as a crafted game item.
-        drawArc(accent.copy(alpha = 0.82f), 18f, 144f, false, Offset(cx - eggW * 0.40f, cy - eggH * 0.05f), Size(eggW * 0.80f, eggH * 0.42f))
+        drawArc(eggAccent.copy(alpha = 0.82f), 18f, 144f, false, Offset(cx - eggW * 0.40f, cy - eggH * 0.05f), Size(eggW * 0.80f, eggH * 0.42f))
         drawOval(color = Color.White.copy(alpha = 0.55f), topLeft = Offset(cx - eggW * 0.24f, cy - eggH * 0.30f), size = Size(eggW * 0.12f, eggH * 0.20f))
-        drawCircle(accent, radius = w * 0.035f, center = Offset(cx + eggW * 0.22f, cy - eggH * 0.12f))
-        drawCircle(accent.copy(alpha = 0.75f), radius = w * 0.025f, center = Offset(cx - eggW * 0.20f, cy + eggH * 0.18f))
+        drawCircle(eggAccent, radius = w * 0.035f, center = Offset(cx + eggW * 0.22f, cy - eggH * 0.12f))
+        drawCircle(eggAccent.copy(alpha = 0.75f), radius = w * 0.025f, center = Offset(cx - eggW * 0.20f, cy + eggH * 0.18f))
+        if (element != null) {
+            // Each monster egg carries a small elemental crest in its shell.
+            drawArc(element.color.copy(alpha = 0.88f), 205f, 130f, false,
+                Offset(cx - eggW * 0.25f, cy - eggH * 0.05f), Size(eggW * 0.50f, eggH * 0.42f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.018f)
+            )
+            drawCircle(Color.White.copy(alpha = 0.74f), radius = w * 0.022f, center = Offset(cx, cy + eggH * 0.30f))
+        }
         // High-rarity eggs receive a restrained magical sparkle; reduced-motion keeps it static.
         if (rarity == PetRarity.EPIC || rarity == PetRarity.LEGENDARY) {
             val sparkleAlpha = if (reducedMotion) 0.72f else glowPulse
