@@ -115,6 +115,15 @@ fun StoreAndVaultScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val odds = when (rarity) {
+                            PetRarity.COMMON -> "Hatch odds: 80% Common • 16% Uncommon • 4% Rare"
+                            PetRarity.UNCOMMON -> "Hatch odds: 80% Uncommon • 17% Rare • 3% Epic"
+                            PetRarity.RARE -> "Hatch odds: 80% Rare • 18% Epic • 2% Legendary"
+                            PetRarity.EPIC -> "Hatch odds: 85% Epic • 15% Legendary"
+                            PetRarity.LEGENDARY -> "Hatch odds: 100% Legendary"
+                        }
+                        Text(odds, style = MaterialTheme.typography.labelSmall, color = rarity.color)
+                        Text("Duplicate species are protected. Every 10th egg in the same tier guarantees a one-tier upgrade.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             val costParts = buildList {
