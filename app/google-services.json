@@ -30,6 +30,22 @@
           }
         },
         {
+          "client_id": "53414099534-h73r4ro0n4eq6rmnooo590uf1sgan61n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.bibliotica.dqjedw",
+            "certificate_hash": "2767502d93711f526649ab362874f8c2b23cc673"
+          }
+        },
+        {
+          "client_id": "53414099534-pcb6nm0oklfo83s0tieu3779duoqfbm3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.bibliotica.dqjedw",
+            "certificate_hash": "76ad65d241e96eaf98d9cc9677449b92097b2d93"
+          }
+        },
+        {
           "client_id": "53414099534-rdd0pdc10nrnp9tp4kihngvb6crgf7rg.apps.googleusercontent.com",
           "client_type": 3
         }
