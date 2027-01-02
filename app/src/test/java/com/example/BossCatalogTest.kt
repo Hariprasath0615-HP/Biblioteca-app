@@ -35,6 +35,11 @@ class BossCatalogTest {
     }
 
     @Test
+    fun bossArtUsesAllEightSilhouetteFamilies() {
+        assertEquals((0..7).toSet(), BossCatalog.all.map { it.artForm }.toSet())
+    }
+
+    @Test
     fun everyBossHasARealElementWeaknessAndThreeAttacks() {
         BossCatalog.all.forEach { boss ->
             assertTrue(boss.baseHp > 0)
