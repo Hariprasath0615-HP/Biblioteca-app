@@ -98,31 +98,67 @@ fun StoreAndVaultScreen(
                 items(filteredStore, key = { it.id }) { item ->
                     val rarity = PetRarity.fromRaw(item.rarity)
                     val ownedQty = user.itemCount(item.id)
-                    RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = rarity.color.copy(alpha = 0.6f)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(item.name, style = MaterialTheme.typography.titleMedium)
-                                    RarityBadge(rarity)
+                    RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = rarity.color.copy(alpha = 0.85f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(112.dp)
+                                    .height(142.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Brush.verticalGradient(listOf(rarity.color.copy(alpha = 0.24f), rarity.color.copy(alpha = 0.08f)))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EggRarityIllustration(rarity = rarity, modifier = Modifier.size(112.dp))
+                                Surface(
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.dp, rarity.color.copy(alpha = 0.7f))
+                                ) {
+                                    Text(
+                                        rarity.name.lowercase().replaceFirstChar { it.uppercase() },
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = rarity.color,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    if (ownedQty > 0) {
+                                        Surface(shape = RoundedCornerShape(50), color = SageGreen) {
+                                            Text("x$ownedQty", style = MaterialTheme.typography.labelSmall, color = ForestSage, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                        }
+                                    }
                                 }
                                 Text(item.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                            if (ownedQty > 0) {
-                                Surface(shape = RoundedCornerShape(50), color = SageGreen) {
-                                    Text("Owned: $ownedQty", style = MaterialTheme.typography.labelSmall, color = ForestSage, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                }
+                                Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
                         val odds = when (rarity) {
-                            PetRarity.COMMON -> "Hatch odds: 80% Common • 16% Uncommon • 4% Rare"
-                            PetRarity.UNCOMMON -> "Hatch odds: 80% Uncommon • 17% Rare • 3% Epic"
-                            PetRarity.RARE -> "Hatch odds: 80% Rare • 18% Epic • 2% Legendary"
-                            PetRarity.EPIC -> "Hatch odds: 85% Epic • 15% Legendary"
-                            PetRarity.LEGENDARY -> "Hatch odds: 100% Legendary"
+                            PetRarity.COMMON -> "80% Common • 16% Uncommon • 4% Rare"
+                            PetRarity.UNCOMMON -> "80% Uncommon • 17% Rare • 3% Epic"
+                            PetRarity.RARE -> "80% Rare • 18% Epic • 2% Legendary"
+                            PetRarity.EPIC -> "85% Epic • 15% Legendary"
+                            PetRarity.LEGENDARY -> "100% Legendary"
                         }
-                        Text(odds, style = MaterialTheme.typography.labelSmall, color = rarity.color)
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            color = rarity.color.copy(alpha = 0.10f),
+                            border = BorderStroke(1.dp, rarity.color.copy(alpha = 0.30f))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 8.dp)) {
+                                Text("HATCH DISCOVERY", style = MaterialTheme.typography.labelSmall, color = rarity.color, fontWeight = FontWeight.ExtraBold)
+                                Text(odds, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                         Text("Duplicate species are protected. Every 10th egg in the same tier guarantees a one-tier upgrade.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -133,8 +169,8 @@ fun StoreAndVaultScreen(
                                     add("${item.gemCost} ${GemType.fromRaw(item.gemType)?.label ?: item.gemType}")
                                 }
                             }.joinToString(" + ").ifBlank { "Free" }
-                            Column {
-                                Text("Egg price: $costParts", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f)) {
+                                Text(costParts, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                                 Text("Stock: ${item.stock}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             RpgButton(
