@@ -262,7 +262,6 @@ class BiblioticaRepository(
                     }
                     batch.commit().await()
                 }
-            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
