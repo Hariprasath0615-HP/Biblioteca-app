@@ -166,7 +166,11 @@ fun GodSecretDashboardScreen(
                         RpgCard(modifier = Modifier.fillMaxWidth()) {
                             Text("${u.displayName} • ${u.appUid}", style = MaterialTheme.typography.titleMedium)
                             Text("${u.email} • ${u.roleEnum().label} • House: ${u.houseId.ifBlank { "Unassigned" }}", style = MaterialTheme.typography.bodySmall)
-                            Text("Gold: ${u.goldCoins} | Silver: ${u.silverCoins} | House Pts: ${u.housePoints}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            if (u.roleEnum() == UserRole.STUDENT || u.roleEnum() == UserRole.GOD) {
+                                Text("Gold: ${u.goldCoins} | Silver: ${u.silverCoins} | House Pts: ${u.housePoints}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            } else {
+                                Text("Game access: Disabled • House Pts: ${u.housePoints}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             if (activeSection == GodSection.USERS) {
                                 Spacer(Modifier.height(8.dp))
                                 Text("Change Role (God Only)", style = MaterialTheme.typography.labelSmall, color = MutedGold, fontWeight = FontWeight.Bold)
