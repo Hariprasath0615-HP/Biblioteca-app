@@ -51,7 +51,7 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
         targetValue = 3f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                1600,
+                1250,
                 easing = FastOutSlowInEasing
             ),
             repeatMode = RepeatMode.Reverse
@@ -64,7 +64,7 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
         targetValue = 0.65f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                1400,
+                1100,
                 easing = FastOutSlowInEasing
             ),
             repeatMode = RepeatMode.Reverse
@@ -106,9 +106,9 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
                     // Both are fully disabled when the user's reduced-motion setting is on.
                     val motion = if (reducedMotion) 0f else bobOffset / 3f
                     // A little squash-and-stretch gives the companion a softer, more organic idle loop.
-                    rotationZ = motion * 1.85f
-                    scaleX = 1f + motion.coerceAtLeast(0f) * 0.018f
-                    scaleY = 1f - motion.coerceAtLeast(0f) * 0.014f
+                    rotationZ = motion * 2.6f
+                    scaleX = 1f + motion.coerceAtLeast(0f) * 0.032f
+                    scaleY = 1f - motion.coerceAtLeast(0f) * 0.026f
                 }
         ) {
             val w = size.width
