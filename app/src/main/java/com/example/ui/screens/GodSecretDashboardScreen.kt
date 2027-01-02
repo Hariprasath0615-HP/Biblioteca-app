@@ -141,6 +141,16 @@ fun GodSecretDashboardScreen(
                 }
             }
 
+            item {
+                RpgPageHero(
+                    eyebrow = "PRIVATE OWNER DOMAIN • 17 MODULES",
+                    title = "Celestial Command",
+                    subtitle = "${allUsers.size} academy accounts • ${godGifts.size} gifts recorded • privileged controls",
+                    icon = Icons.Filled.AutoAwesome,
+                    accent = MutedGold
+                )
+            }
+
             when (activeSection) {
                 GodSection.OVERVIEW -> {
                     item {
