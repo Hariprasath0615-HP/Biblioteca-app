@@ -223,7 +223,7 @@ object CreatureCatalog {
             Color(0xFFF2A8C5), Color(0xFFFFF1D6), Color(0xFF6EAA76)),
         1041 to SignatureDesign("Noodlebug", "Wiggle Noodlebug", "Jellybean Noodlebug", CreatureCategory.HYBRID,
             "A soft, long-bodied cuddle bug with tiny feet, feeler ears and a jellybean-shaped nose.", "Wiggle Wave",
-            BodySilhouette.SERPENT_COIL, EarHornType.FLUFFY_EARS, WingType.NONE, TailType.LANTERN_ORB, EyeStyle.BUTTON_CUTE, MarkingPattern.SPOTS,
+            BodySilhouette.SERPENT_COIL, EarHornType.FLUFFY_EARS, WingType.NONE, TailType.LANTERN_ORB, EyeStyle.BUTTON_CUTE, MarkingPattern.STAR_SPOTS,
             Color(0xFFFFC66D), Color(0xFFFFF0C9), Color(0xFFDE7FA7)),
         1042 to SignatureDesign("Pebblit", "River Pebblit", "Granite Pebblit", CreatureCategory.ELEMENTAL,
             "A pocket-sized stone puppy with mossy eyebrows and a smooth pebble shell.", "Pebble Pals",
