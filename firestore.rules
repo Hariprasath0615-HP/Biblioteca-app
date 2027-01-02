@@ -27,6 +27,11 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isStudentOwner(userId) {
+      return isOwner(userId) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.role == 'STUDENT';
+    }
+
     function hasVerifiedEmail(addr) {
       return request.auth.token.email_verified == true && request.auth.token.email == addr;
     }
@@ -82,6 +87,10 @@ service cloud.firestore {
              isValidApprovalStatus(data.approvalStatus) &&
              data.get('goldCoins', 0) is int && data.get('goldCoins', 0) >= 0 &&
              data.get('silverCoins', 0) is int && data.get('silverCoins', 0) >= 0 &&
+             (isGod() || data.role == 'STUDENT' ||
+               (data.get('goldCoins', 0) == 0 && data.get('silverCoins', 0) == 0 &&
+                data.get('gems', {}) == {} && data.get('inventory', {}) == {} &&
+                data.get('hasInitialEgg', false) == false && data.get('eggHatched', false) == false)) &&
              data.get('activeBorrowCount', 0) is int && data.get('activeBorrowCount', 0) >= 0 && data.get('activeBorrowCount', 0) <= 20 &&
              data.get('fineDueInr', 0) is int && data.get('fineDueInr', 0) >= 0 &&
              data.get('eggTapCount', 0) is int && data.get('eggTapCount', 0) >= 0 && (isGod() || data.get('eggTapCount', 0) <= 1000) &&
@@ -301,40 +310,43 @@ service cloud.firestore {
                           incoming().role == existing().role &&
                           incoming().approvalStatus == existing().approvalStatus &&
                           incoming().get('houseId', '') == existing().get('houseId', '') &&
-                          incoming().diff(existing()).affectedKeys().hasOnly([
-                            'displayName', 'department', 'collegeId', 'goldCoins', 'silverCoins', 'gems', 'inventory',
-                            'hasInitialEgg', 'eggHatched', 'eggTapCount', 'dailyEggTapCount', 'eggTapDays', 'lastEggTapDay',
-                            'eggReadingDays', 'lastReadingDay', 'dailyStreak', 'lastDailyClaimDay',
-                            'sparringWins', 'sparringLosses', 'sparringRating', 'dailySparCount', 'lastSparDay',
-                            'dungeonVictories', 'housePoints', 'avatarId', 'avatarFrame', 'activeBorrowCount',
-                            'fineDueInr', 'finePaidInr', 'updatedAt'
-                          ])) ||
+                          ((existing().role == 'STUDENT' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'displayName', 'department', 'collegeId', 'goldCoins', 'silverCoins', 'gems', 'inventory',
+                              'hasInitialEgg', 'eggHatched', 'eggTapCount', 'dailyEggTapCount', 'eggTapDays', 'lastEggTapDay',
+                              'eggReadingDays', 'lastReadingDay', 'dailyStreak', 'lastDailyClaimDay',
+                              'sparringWins', 'sparringLosses', 'sparringRating', 'dailySparCount', 'lastSparDay',
+                              'dungeonVictories', 'housePoints', 'avatarId', 'avatarFrame', 'activeBorrowCount',
+                              'fineDueInr', 'finePaidInr', 'updatedAt'
+                            ])) ||
+                           (existing().role in ['STAFF', 'LIBRARIAN', 'ADMIN'] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'collegeId', 'updatedAt'])))) ||
                          (isGod()) ||
                          (isAdmin() &&
                           existing().email != 'hariprasath0615@gmail.com' &&
                           !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
                           (incoming().role == existing().role || incoming().role in ['STUDENT', 'STAFF']) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'housePoints', 'displayName', 'department', 'hasInitialEgg', 'updatedAt'])) ||
+                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'housePoints', 'displayName', 'department', 'updatedAt'])) ||
                          (isLibrarian() &&
                           existing().role in ['STUDENT', 'STAFF'] &&
                           incoming().role == existing().role &&
                           existing().email != 'hariprasath0615@gmail.com' &&
                           !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'hasInitialEgg', 'housePoints', 'inventory', 'silverCoins', 'lastBookIssuedAt', 'updatedAt']))
+                          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'housePoints', 'lastBookIssuedAt', 'updatedAt']))
                        );
 
       allow delete: if isValidId(userId) && isGod();
 
       match /pets/{petId} {
-        allow get, list: if isOwner(userId) || isGod();
+        allow get, list: if isStudentOwner(userId) || isGod();
 
         allow create: if isValidId(petId) &&
                          isValidOwnedPet(incoming()) &&
                          incoming().userId == userId &&
                          (
                            isGod() ||
-                           (isOwner(userId) && petId == 'starter_pet' && !exists(/databases/$(database)/documents/users/$(userId)/pets/starter_pet)) ||
-                           (isOwner(userId) &&
+                           (isStudentOwner(userId) && petId == 'starter_pet' && !exists(/databases/$(database)/documents/users/$(userId)/pets/starter_pet)) ||
+                           (isStudentOwner(userId) &&
                             'giftId' in incoming() &&
                             incoming().giftId is string &&
                             isValidId(incoming().giftId) &&
@@ -351,7 +363,7 @@ service cloud.firestore {
                          incoming().createdAt == existing().createdAt &&
                          (
                            isGod() ||
-                           (isOwner(userId) &&
+                           (isStudentOwner(userId) &&
                             incoming().creatureId == existing().creatureId &&
                             incoming().rarity == existing().rarity &&
                             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -467,15 +479,10 @@ service cloud.firestore {
     }
 
     match /store_items/{itemId} {
-      allow get, list: if isSignedIn();
-      allow create, delete: if isValidId(itemId) && (isAdmin() || isGod());
-      allow update: if isValidId(itemId) && (
-        isAdmin() || isGod() ||
-        (isSignedIn() &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
-         incoming().stock >= 0 &&
-         incoming().stock <= existing().stock)
-      );
+      allow get, list: if isGod() || (isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'STUDENT');
+      // Only the verified God owner may create, edit, enable, disable or delete store catalogue items.
+      allow create, update, delete: if isValidId(itemId) && isGod();
     }
 
     match /app_config/{configId} {
