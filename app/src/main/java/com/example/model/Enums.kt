@@ -88,6 +88,53 @@ enum class CreatureCategory(val label: String) {
     }
 }
 
+
+enum class CreatureElement(val label: String, val symbol: String, val color: Color, val description: String) {
+    FLAME("Flame", "🔥", Color(0xFFFF754A), "Burning pressure and explosive bursts."),
+    TIDE("Tide", "💧", Color(0xFF4AB9E8), "Healing currents, shields and control."),
+    NATURE("Nature", "🌿", Color(0xFF67C77B), "Roots, regeneration and living armour."),
+    EARTH("Earth", "🪨", Color(0xFFB59670), "Stability, defence and heavy impacts."),
+    GALE("Gale", "🌪️", Color(0xFF82C7D4), "Swift movement, evasion and pressure."),
+    STORM("Storm", "⚡", Color(0xFFFFD44F), "Chain strikes and charged attacks."),
+    FROST("Frost", "❄️", Color(0xFF9DDBF5), "Slow, freeze and protective ice."),
+    RADIANCE("Radiance", "✨", Color(0xFFFFE28A), "Cleansing light and team protection."),
+    SHADOW("Shadow", "🌑", Color(0xFF9A82C9), "Disruption, weakening and misdirection."),
+    CRYSTAL("Crystal", "💎", Color(0xFFBD9AF2), "Prismatic barriers and reflected force."),
+    METAL("Metal", "⚙️", Color(0xFF9AAAB8), "Armour, counters and magnetic control."),
+    ARCANE("Arcane", "🔮", Color(0xFFD18ADF), "Unstable magic and ability amplification");
+
+    fun isStrongAgainst(other: CreatureElement): Boolean = when (this) {
+        FLAME -> other == NATURE || other == FROST
+        TIDE -> other == FLAME || other == EARTH
+        NATURE -> other == TIDE || other == EARTH
+        EARTH -> other == STORM || other == METAL
+        GALE -> other == NATURE || other == SHADOW
+        STORM -> other == TIDE || other == GALE
+        FROST -> other == GALE || other == NATURE
+        RADIANCE -> other == SHADOW
+        SHADOW -> other == RADIANCE || other == ARCANE
+        CRYSTAL -> other == FROST || other == RADIANCE
+        METAL -> other == CRYSTAL || other == FROST
+        ARCANE -> other == METAL || other == STORM
+    }
+
+    fun weaknessAgainst(): CreatureElement = entries.firstOrNull { it.isStrongAgainst(this) } ?: ARCANE
+
+    companion object {
+        fun forCreature(id: Int, category: CreatureCategory): CreatureElement {
+            val signature = when (id) {
+                1031 -> NATURE; 1032 -> FLAME; 1033 -> TIDE; 1034 -> NATURE
+                1035 -> ARCANE; 1036 -> TIDE; 1037 -> GALE; 1038 -> FLAME
+                1039 -> CRYSTAL; 1040 -> NATURE; 1041 -> ARCANE; 1042 -> EARTH
+                1043 -> FROST; 1044 -> TIDE; 1045 -> SHADOW; 1046 -> NATURE
+                1047 -> ARCANE; 1048 -> TIDE; 1049 -> SHADOW; 1050 -> FLAME
+                else -> null
+            }
+            return signature ?: entries[(id * 7 + category.ordinal * 3).floorMod(entries.size)]
+        }
+    }
+}
+
 enum class GemType(
     val label: String,
     val color: Color,
