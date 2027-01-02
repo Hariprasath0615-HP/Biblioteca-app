@@ -685,6 +685,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
                 val gems = longMap(accountSnap, "gems")
                 val inventory = longMap(accountSnap, "inventory")
+                val defeatedBossIds = ((accountSnap.get("defeatedBossIds") as? List<*>)?.filterIsInstance<String>().orEmpty() +
+                    roomSnap.getString("bossId").orEmpty().takeIf { it.isNotBlank() }.orEmpty()).distinct().take(160)
                 gems[gemReward.name] = (gems[gemReward.name] ?: 0L) + 1L
                 inventory["potion_healing"] = (inventory["potion_healing"] ?: 0L) + 1L
 
@@ -692,14 +694,16 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     "rewardClaimedUids" to (claimedUids + uid),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ))
-                tx.update(userRef, mapOf(
+                val userUpdates = mutableMapOf<String, Any>(
                     "goldCoins" to FieldValue.increment(goldGain),
                     "silverCoins" to FieldValue.increment(silverGain),
                     "dungeonVictories" to FieldValue.increment(1L),
                     "gems" to gems,
                     "inventory" to inventory,
                     "updatedAt" to FieldValue.serverTimestamp()
-                ))
+                )
+                if (defeatedBossIds.isNotEmpty()) userUpdates["defeatedBossIds"] = defeatedBossIds
+                tx.update(userRef, userUpdates)
                 if (profileSnap.exists()) {
                     tx.update(profileRef, mapOf(
                         "dungeonVictories" to FieldValue.increment(1L),
