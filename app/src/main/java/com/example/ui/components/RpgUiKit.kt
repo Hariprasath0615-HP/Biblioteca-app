@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -90,9 +89,8 @@ fun EggRarityIllustration(
             close()
         }
         drawPath(egg, brush = Brush.linearGradient(listOf(shellTop, shellBottom), start = Offset(cx - eggW * 0.5f, cy - eggH * 0.4f), end = Offset(cx + eggW * 0.4f, cy + eggH * 0.5f)))
-        drawPath(egg, color = Color(0xFF352344), style = Stroke(width = w * 0.025f))
         // A soft curved band and shell glints make the egg read as a crafted game item.
-        drawArc(accent.copy(alpha = 0.82f), 18f, 144f, false, Offset(cx - eggW * 0.40f, cy - eggH * 0.05f), Size(eggW * 0.80f, eggH * 0.42f), style = Stroke(width = w * 0.045f))
+        drawArc(accent.copy(alpha = 0.82f), 18f, 144f, false, Offset(cx - eggW * 0.40f, cy - eggH * 0.05f), Size(eggW * 0.80f, eggH * 0.42f))
         drawOval(color = Color.White.copy(alpha = 0.55f), topLeft = Offset(cx - eggW * 0.24f, cy - eggH * 0.30f), size = Size(eggW * 0.12f, eggH * 0.20f))
         drawCircle(accent, radius = w * 0.035f, center = Offset(cx + eggW * 0.22f, cy - eggH * 0.12f))
         drawCircle(accent.copy(alpha = 0.75f), radius = w * 0.025f, center = Offset(cx - eggW * 0.20f, cy + eggH * 0.18f))
