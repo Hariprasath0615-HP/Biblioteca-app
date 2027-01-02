@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -358,7 +360,7 @@ fun RpgCard(
 ) {
     val cardShape = RoundedCornerShape(22.dp)
     Surface(
-        modifier = modifier,
+        modifier = modifier.animateContentSize(animationSpec = spring(stiffness = 420f)),
         shape = cardShape,
         color = containerColor,
         tonalElevation = 4.dp,
