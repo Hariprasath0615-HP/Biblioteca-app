@@ -25,6 +25,11 @@ jobs:
           node-version: '20'
       - name: Install rules-test dependencies
         run: npm install
+      - name: Install and validate Cloud Functions
+        run: |
+          npm install --prefix functions
+          npm run lint --prefix functions
+
       - name: Run Firestore security rules tests
         run: npx firebase-tools emulators:exec --only firestore --project demo-no-project "npm run test:rules" --non-interactive
 
