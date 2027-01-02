@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/filament-3d-renderer
   workflow_dispatch:
 
 permissions:
