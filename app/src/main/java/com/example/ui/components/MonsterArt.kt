@@ -164,6 +164,7 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
             // 5. Face (skip details for undiscovered silhouette, show cute ? glint instead)
             if (!isSilhouette) {
                 drawFace(species.eyeStyle, condition, reaction, cx, headCy, headR, accentColor, outline, strokeW)
+                drawMythicAnatomy(species.id, cx, headCy, headR, bodyColor, bellyColor, accentColor, outline, strokeW)
                 if (hasAccessory) {
                     // Velvet Scholar Ribbon
                     drawOval(
@@ -193,6 +194,95 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
                     drawCircle(color = sparkColor, radius = w * 0.032f, center = Offset(sx, sy))
                 }
             }
+        }
+    }
+}
+
+
+/** Individually authored anatomy accents for the mythology-inspired signature species. */
+private fun DrawScope.drawMythicAnatomy(
+    speciesId: Int,
+    cx: Float,
+    headCy: Float,
+    headR: Float,
+    body: Color,
+    light: Color,
+    accent: Color,
+    outline: Color,
+    stroke: Float
+) {
+    when (speciesId) {
+        1031 -> { // Yazhi: leonine temple guardian with visible ivory tusks and a mane
+            for (side in listOf(-1f, 1f)) {
+                drawCircle(accent, headR * 0.19f, Offset(cx + side * headR * 0.82f, headCy + headR * 0.22f))
+                val tusk = Path().apply {
+                    moveTo(cx + side * headR * 0.48f, headCy + headR * 0.38f)
+                    quadraticTo(cx + side * headR * 0.78f, headCy + headR * 0.95f, cx + side * headR * 0.62f, headCy + headR * 0.08f)
+                }
+                drawPath(tusk, light, style = Stroke(stroke * 1.8f, cap = StrokeCap.Round))
+            }
+        }
+        1032, 1038, 1040, 1047, 1050 -> { // Distinct beak and feathered-bird face
+            val beak = Path().apply {
+                moveTo(cx - headR * 0.16f, headCy + headR * 0.16f)
+                lineTo(cx + headR * 0.16f, headCy + headR * 0.16f)
+                lineTo(cx, headCy + headR * 0.48f)
+                close()
+            }
+            drawPath(beak, accent)
+            drawPath(beak, outline, style = Stroke(stroke * 0.7f))
+            for (side in listOf(-1f, 1f)) {
+                drawOval(light.copy(alpha = 0.85f), Offset(cx + side * headR * 0.92f, headCy - headR * 0.55f), Size(headR * 0.32f, headR * 0.82f))
+            }
+        }
+        1033 -> { // Airavata: unmistakable elephant trunk and tusks
+            val trunk = Path().apply {
+                moveTo(cx, headCy + headR * 0.15f)
+                cubicTo(cx - headR * 0.12f, headCy + headR * 0.62f, cx + headR * 0.34f, headCy + headR * 0.72f, cx + headR * 0.18f, headCy + headR * 0.94f)
+            }
+            drawPath(trunk, body, style = Stroke(headR * 0.23f, cap = StrokeCap.Round))
+            drawPath(trunk, outline, style = Stroke(stroke, cap = StrokeCap.Round))
+            for (side in listOf(-1f, 1f)) {
+                drawLine(light, Offset(cx + side * headR * 0.43f, headCy + headR * 0.25f), Offset(cx + side * headR * 0.7f, headCy + headR * 0.02f), strokeWidth = stroke * 2f, cap = StrokeCap.Round)
+            }
+        }
+        1037, 1045 -> { // Twin-headed bird / three-headed guardian: unmistakable extra faces
+            val count = if (speciesId == 1037) 1 else 2
+            for (side in if (count == 1) listOf(-1f) else listOf(-1f, 1f)) {
+                val head = Offset(cx + side * headR * 1.02f, headCy + headR * 0.12f)
+                drawCircle(body, headR * 0.43f, head)
+                drawCircle(outline, headR * 0.43f, head, style = Stroke(stroke))
+                drawCircle(outline, headR * 0.055f, Offset(head.x - headR * 0.13f, head.y))
+                drawCircle(outline, headR * 0.055f, Offset(head.x + headR * 0.13f, head.y))
+            }
+        }
+        1034, 1036, 1048 -> { // Aquatic and serpent guardians: fin/scale highlights
+            for (i in -1..1) {
+                drawArc(accent, 205f, 125f, false,
+                    Offset(cx - headR * 0.8f, headCy + headR * (0.2f + i * 0.12f)),
+                    Size(headR * 1.6f, headR * 0.55f),
+                    style = Stroke(stroke * 1.2f, cap = StrokeCap.Round))
+            }
+        }
+        1039 -> { // Qilin: forehead jewel
+            drawCircle(MutedGold, headR * 0.19f, Offset(cx, headCy - headR * 0.73f))
+            drawCircle(Color.White.copy(alpha = 0.7f), headR * 0.07f, Offset(cx - headR * 0.05f, headCy - headR * 0.78f))
+        }
+        1046 -> { // Ammit: crocodilian jaw
+            val jaw = Path().apply {
+                moveTo(cx - headR * 0.48f, headCy + headR * 0.3f)
+                quadraticTo(cx, headCy + headR * 0.86f, cx + headR * 0.56f, headCy + headR * 0.27f)
+                lineTo(cx + headR * 0.42f, headCy + headR * 0.53f)
+                quadraticTo(cx, headCy + headR * 0.7f, cx - headR * 0.42f, headCy + headR * 0.53f)
+                close()
+            }
+            drawPath(jaw, light)
+            drawPath(jaw, outline, style = Stroke(stroke))
+            for (i in -1..1) drawCircle(outline, headR * 0.045f, Offset(cx + i * headR * 0.2f, headCy + headR * 0.45f))
+        }
+        1049 -> { // Baku: soft tapir-like muzzle
+            drawOval(light, Offset(cx - headR * 0.24f, headCy + headR * 0.2f), Size(headR * 0.48f, headR * 0.58f))
+            drawOval(outline, Offset(cx - headR * 0.24f, headCy + headR * 0.2f), Size(headR * 0.48f, headR * 0.58f), style = Stroke(stroke * 0.8f))
         }
     }
 }
