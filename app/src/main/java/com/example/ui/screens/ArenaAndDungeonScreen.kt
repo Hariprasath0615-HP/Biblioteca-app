@@ -129,7 +129,7 @@ fun PetArenaScreen(
                                         Text("Decline")
                                     }
                                 }
-                            } else if (match.status == "ACTIVE" || (match.status == "INVITED" && !isOpponent)) {
+                            } else if (match.status == "ACTIVE" && !isOpponent) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     RpgButton(
                                         text = "Basic Strike",
@@ -147,6 +147,18 @@ fun PetArenaScreen(
                                         testTag = "spar_special_${match.id}"
                                     )
                                 }
+                            } else if (match.status == "INVITED") {
+                                Text(
+                                    "Challenge sent — waiting for ${match.opponentName} to accept.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (match.status == "ACTIVE" && isOpponent) {
+                                Text(
+                                    "Battle is active. The challenger takes the next turn; your pet's health is protected outside this friendly match.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             } else if (match.status == "FINISHED") {
                                 val won = match.winnerUid == user.authUid
                                 Text(
