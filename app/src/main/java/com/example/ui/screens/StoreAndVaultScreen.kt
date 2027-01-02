@@ -159,6 +159,7 @@ fun StoreAndVaultScreen(
                                     .border(BorderStroke(1.dp, rarity.color.copy(alpha = 0.42f)), RoundedCornerShape(20.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
+                                RpgCinematicAtmosphere(modifier = Modifier.fillMaxSize(), intensity = 0.58f)
                                 if (item.effectType.startsWith("CHEST_")) {
                                     ChestRarityIllustration(rarity = rarity, modifier = Modifier.size(120.dp))
                                 } else {
