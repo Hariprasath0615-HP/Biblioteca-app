@@ -53,19 +53,13 @@ fun MessagesAndGiftsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RpgCard(containerColor = BlushPink.copy(alpha = 0.45f), borderColor = RoseQuartz) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Enchanted Message Tower", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Sealed scrolls carried by Bibliotica's seven animal messengers.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 50.dp)
-                }
-            }
+            RpgPageHero(
+                eyebrow = "SCROLLS • ANNOUNCEMENTS • GIFTS",
+                title = "Enchanted Message Tower",
+                subtitle = "${filteredInbox.size} messages • ${activePendingGifts.size} gifts waiting to be opened",
+                icon = Icons.Filled.MarkunreadMailbox,
+                accent = RoseQuartz
+            )
         }
 
         // Unclaimed Celestial Gifts Banner
