@@ -299,12 +299,32 @@ fun ChestRarityIllustration(
 /** Bird nest cradle placed directly beneath incubating eggs. */
 @Composable
 fun BirdNestIllustration(modifier: Modifier = Modifier.size(width = 176.dp, height = 58.dp)) {
+    val reducedMotion = LocalReducedMotion.current
+    val nestTransition = rememberInfiniteTransition(label = "nest_warmth")
+    val nestGlow by nestTransition.animateFloat(
+        initialValue = 0.14f,
+        targetValue = if (reducedMotion) 0.14f else 0.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (reducedMotion) 1 else 1150, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "nest_glow"
+    )
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val twig = Color(0xFF80543C)
         val twigLight = Color(0xFFB98255)
         val shadow = Color(0xFF4A302C)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFFD978).copy(alpha = nestGlow), Color(0xFFFFD978).copy(alpha = nestGlow * 0.24f), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.54f),
+                radius = w * 0.58f
+            ),
+            radius = w * 0.58f,
+            center = Offset(w * 0.5f, h * 0.54f)
+        )
         drawOval(Color.Black.copy(alpha = 0.14f), Offset(w * 0.12f, h * 0.72f), Size(w * 0.76f, h * 0.20f))
         // Interwoven lower twigs.
         for (i in 0..8) {
