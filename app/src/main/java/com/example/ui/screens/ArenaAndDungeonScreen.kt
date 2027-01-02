@@ -53,19 +53,13 @@ fun PetArenaScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RpgCard(containerColor = BlushPink.copy(alpha = 0.45f), borderColor = RoseQuartz) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Friendly Battle Arena", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "Temporary battle HP only — real pet health stays safe! Wins: ${user.sparringWins} • Rating: ${user.sparringRating}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(Icons.Filled.SportsKabaddi, contentDescription = null, tint = RoseQuartz, modifier = Modifier.size(32.dp))
-                }
-            }
+            RpgPageHero(
+                eyebrow = "THE DUELLIST'S CIRCLE",
+                title = "Friendly Battle Arena",
+                subtitle = "Temporary battle HP keeps real companions safe • ${user.sparringWins} wins • Rating ${user.sparringRating}",
+                icon = Icons.Filled.SportsKabaddi,
+                accent = RoseQuartz
+            )
         }
 
         item {
