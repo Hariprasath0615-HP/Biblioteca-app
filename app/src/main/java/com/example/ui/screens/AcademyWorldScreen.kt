@@ -77,6 +77,16 @@ fun AcademyWorldScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item {
+            RpgPageHero(
+                eyebrow = "THE PORTAL IS OPEN",
+                title = "Academy World",
+                subtitle = "Your house, companions, books and quests meet here.",
+                icon = Icons.Filled.Castle,
+                accent = MutedGold
+            )
+        }
+
         // Top RPG Scholar Banner + Currency
         item {
             RpgCard(
