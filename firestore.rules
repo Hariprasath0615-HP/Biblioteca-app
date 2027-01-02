@@ -315,9 +315,11 @@ service cloud.firestore {
                           !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'housePoints', 'displayName', 'department', 'hasInitialEgg', 'updatedAt'])) ||
                          (isLibrarian() &&
+                          existing().role in ['STUDENT', 'STAFF'] &&
+                          incoming().role == existing().role &&
                           existing().email != 'hariprasath0615@gmail.com' &&
                           !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'hasInitialEgg', 'housePoints', 'inventory', 'silverCoins', 'lastBookIssuedAt', 'updatedAt']))
+                          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'hasInitialEgg', 'housePoints', 'inventory', 'silverCoins', 'lastBookIssuedAt', 'updatedAt']))
                        );
 
       allow delete: if isValidId(userId) && isGod();
