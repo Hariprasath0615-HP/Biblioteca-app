@@ -1243,6 +1243,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         if (recipient.authUid.isBlank() || itemName.isBlank() || quantity <= 0L) {
             return Result.failure(IllegalArgumentException("Recipient, item name, and a positive quantity are required."))
         }
+        if (recipient.role != UserRole.STUDENT.name && recipient.role != UserRole.GOD.name) {
+            return Result.failure(SecurityException("Game gifts can only be sent to Student accounts."))
+        }
         if (giftType == GiftType.PET && petCreatureId <= 0L) {
             return Result.failure(IllegalArgumentException("Select a valid creature for a pet gift."))
         }
