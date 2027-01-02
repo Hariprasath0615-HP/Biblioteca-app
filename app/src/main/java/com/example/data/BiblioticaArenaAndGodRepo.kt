@@ -96,17 +96,19 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         val petsQuery = userRef.collection("pets")
 
         return try {
+            // Firestore Android transactions read documents, not collection queries.
+            // The trusted hatch flow independently enforces the one-companion rule.
+            val ownedPets = petsQuery.get().await()
+            if (!godSession && ownedPets.size() >= 1) {
+                throw IllegalStateException("You already have a companion. Additional companions can only be gifted by God.")
+            }
             val receipt = db.runTransaction { tx ->
                 // Prices, stock, effect type and balances are read from Firestore, never trusted from UI state.
                 val account = tx.get(userRef)
                 val product = tx.get(storeRef)
-                val ownedPets = tx.get(petsQuery)
                 if (!account.exists()) throw IllegalStateException("Your scholar account could not be found.")
                 if (!godSession && account.getString("role") != UserRole.STUDENT.name) {
                     throw SecurityException("Only Students can purchase eggs.")
-                }
-                if (!godSession && ownedPets.size() >= 1) {
-                    throw IllegalStateException("You already have a companion. Additional companions can only be gifted by God.")
                 }
                 if (!product.exists()) throw IllegalStateException("This egg is no longer available.")
 
