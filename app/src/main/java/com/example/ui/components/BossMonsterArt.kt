@@ -19,7 +19,8 @@ import com.example.ui.theme.LocalReducedMotion
 fun BossMonsterIllustration(
     boss: BossMonster,
     sizeDp: Dp = 118.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSilhouette: Boolean = false
 ) {
     val reducedMotion = LocalReducedMotion.current
     val (pulse, bob) = if (reducedMotion) {
@@ -53,17 +54,19 @@ fun BossMonsterIllustration(
         val cx = w * 0.5f
         val cy = h * 0.57f
         val r = w * 0.28f
-        val main = boss.element.color
-        val secondary = boss.secondaryElement?.color ?: main.copy(alpha = 0.72f)
+        val main = if (isSilhouette) Color(0xFF282438) else boss.element.color
+        val secondary = if (isSilhouette) Color(0xFF282438) else (boss.secondaryElement?.color ?: main.copy(alpha = 0.72f))
         val ink = Color(0xFF171425)
         val glow = Brush.radialGradient(
-            colors = listOf(main.copy(alpha = 0.38f), secondary.copy(alpha = 0.13f), Color.Transparent),
+            colors = if (isSilhouette) listOf(Color(0xFF302B40).copy(alpha = 0.18f), Color.Transparent) else listOf(main.copy(alpha = 0.38f), secondary.copy(alpha = 0.13f), Color.Transparent),
             center = Offset(cx, cy),
             radius = w * 0.58f
         )
         drawCircle(glow, radius = w * 0.49f, center = Offset(cx, cy))
-        drawCircle(main.copy(alpha = 0.45f), radius = r * 1.58f, center = Offset(cx, cy), style = Stroke(width = w * 0.018f))
-        drawCircle(secondary.copy(alpha = 0.52f), radius = r * 1.38f, center = Offset(cx, cy), style = Stroke(width = w * 0.009f))
+        if (!isSilhouette) {
+            drawCircle(main.copy(alpha = 0.45f), radius = r * 1.58f, center = Offset(cx, cy), style = Stroke(width = w * 0.018f))
+            drawCircle(secondary.copy(alpha = 0.52f), radius = r * 1.38f, center = Offset(cx, cy), style = Stroke(width = w * 0.009f))
+        }
 
         // Individual silhouette families: horned beast, winged guardian, plated golem, serpent or warden.
         val silhouette = Path().apply {
@@ -186,11 +189,13 @@ fun BossMonsterIllustration(
         drawCircle(Color.White.copy(alpha = 0.8f), r * 0.07f, Offset(cx - r * 0.04f, cy + r * 0.44f))
 
         // Elemental sparks and a rune-like arena crown.
-        repeat(5) { i ->
-            val x = cx + (i - 2) * r * 0.54f
-            val y = cy - r * (1.15f + (i % 2) * 0.22f)
-            drawCircle(secondary.copy(alpha = 0.82f), radius = w * 0.022f, center = Offset(x, y))
+        if (!isSilhouette) {
+            repeat(5) { i ->
+                val x = cx + (i - 2) * r * 0.54f
+                val y = cy - r * (1.15f + (i % 2) * 0.22f)
+                drawCircle(secondary.copy(alpha = 0.82f), radius = w * 0.022f, center = Offset(x, y))
+            }
+            drawArc(main.copy(alpha = 0.78f), 205f, 130f, false, Offset(cx - r * 1.22f, cy - r * 1.23f), Size(r * 2.44f, r * 2.1f), style = Stroke(width = w * 0.018f))
         }
-        drawArc(main.copy(alpha = 0.78f), 205f, 130f, false, Offset(cx - r * 1.22f, cy - r * 1.23f), Size(r * 2.44f, r * 2.1f), style = Stroke(width = w * 0.018f))
     }
 }
