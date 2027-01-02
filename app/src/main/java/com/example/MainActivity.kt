@@ -550,9 +550,9 @@ private fun AuthenticatedBiblioticaShell(
                                         user = account,
                                         activePet = activePet,
                                         rooms = dungeonRooms,
-                                        onCreateRoom = { realm, monster, diff ->
+                                        onCreateRoom = { realm, boss, diff ->
                                             if (activePet != null) {
-                                                vm.runAction({ vm.arenaRepo.createDungeonRoom(account, activePet, realm, monster, diff) }, "Dungeon room opened!")
+                                                vm.runAction({ vm.arenaRepo.createDungeonRoom(account, activePet, realm, boss, diff) }, "Boss encounter opened!")
                                             }
                                         },
                                         onJoinRoom = { room ->
@@ -560,9 +560,9 @@ private fun AuthenticatedBiblioticaShell(
                                                 vm.runAction({ vm.arenaRepo.joinDungeonRoom(account, activePet, room) }, "Joined expedition!")
                                             }
                                         },
-                                        onStrikeBoss = { room, special ->
+                                        onStrikeBoss = { room, abilityId ->
                                             if (activePet != null) {
-                                                vm.runAction({ vm.arenaRepo.startOrStrikeDungeon(account, activePet, room, special) })
+                                                vm.runAction({ vm.arenaRepo.startOrStrikeDungeon(account, activePet, room, abilityId) })
                                             }
                                         },
                                         onClaimLoot = { room ->
