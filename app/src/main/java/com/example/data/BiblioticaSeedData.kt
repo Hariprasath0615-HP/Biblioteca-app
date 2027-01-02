@@ -265,6 +265,79 @@ object BiblioticaSeedData {
             effectType = "EGG_LEGENDARY",
             effectValue = 1
         )
+,
+        StoreItem(
+            id = "chest_common",
+            name = "Meadow Creature Chest",
+            category = "Common Chests",
+            description = "A nest-wrapped woodland chest containing one Common Egg. Its shell carries leaf and meadow markings.",
+            rarity = PetRarity.COMMON.name,
+            silverCost = 100,
+            stock = 9999,
+            effectType = "CHEST_COMMON",
+            effectValue = 1
+        ),
+        StoreItem(
+            id = "chest_uncommon",
+            name = "Glimmer Creature Chest",
+            category = "Uncommon Chests",
+            description = "A softly glowing chest containing one Uncommon Egg, traced with wind-rune filigree.",
+            rarity = PetRarity.UNCOMMON.name,
+            goldCost = 8,
+            silverCost = 150,
+            stock = 5000,
+            effectType = "CHEST_UNCOMMON",
+            effectValue = 1
+        ),
+        StoreItem(
+            id = "chest_rare",
+            name = "Runebound Creature Chest",
+            category = "Rare Chests",
+            description = "A blue-violet relic chest containing one Rare Egg with crystal and arcane shell details.",
+            rarity = PetRarity.RARE.name,
+            goldCost = 18,
+            stock = 2500,
+            effectType = "CHEST_RARE",
+            effectValue = 1
+        ),
+        StoreItem(
+            id = "chest_epic",
+            name = "Astral Creature Chest",
+            category = "Epic Chests",
+            description = "A radiant astral chest containing one Epic Egg, decorated with star-metal and prismatic seams.",
+            rarity = PetRarity.EPIC.name,
+            goldCost = 35,
+            gemType = GemType.AMETHYST.name,
+            gemCost = 1,
+            stock = 1000,
+            effectType = "CHEST_EPIC",
+            effectValue = 1
+        ),
+        StoreItem(
+            id = "chest_legendary",
+            name = "Aurora Creature Chest",
+            category = "Legendary Chests",
+            description = "A brilliant aurora chest containing one Legendary Egg with gilded runes and a radiant core.",
+            rarity = PetRarity.LEGENDARY.name,
+            goldCost = 75,
+            gemType = GemType.DIAMOND.name,
+            gemCost = 2,
+            stock = 250,
+            effectType = "CHEST_LEGENDARY",
+            effectValue = 1
+        ),
+        StoreItem(
+            id = "hatching_booster",
+            name = "Nestkeeper's Hatching Booster",
+            category = "Hatching Boosters",
+            description = "A warm feather charm that removes 20 taps from the active egg's hatch requirement. Up to four can be applied to one egg.",
+            rarity = PetRarity.RARE.name,
+            goldCost = 10,
+            silverCost = 120,
+            stock = 9999,
+            effectType = "HATCH_BOOSTER",
+            effectValue = 20
+        )
     )
 
     val defaultAssignments = listOf(
