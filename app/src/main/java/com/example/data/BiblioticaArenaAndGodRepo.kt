@@ -17,45 +17,52 @@ import kotlin.random.Random
 class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     private val db = base.db
 
+    private fun longMap(snapshot: DocumentSnapshot, field: String): MutableMap<String, Long> {
+        val raw = snapshot.get(field) as? Map<*, *> ?: emptyMap<Any, Any>()
+        return raw.entries.mapNotNull { (key, value) ->
+            val k = key as? String ?: return@mapNotNull null
+            val v = (value as? Number)?.toLong() ?: return@mapNotNull null
+            k to v
+        }.toMap().toMutableMap()
+    }
+
     // --- DAILY LOGIN REWARDS ---
     suspend fun claimDailyLoginReward(user: UserAccount): Result<String> {
         val uid = base.requireUserId()
         val today = base.todayIso()
-        if (user.lastDailyClaimDay == today) {
-            return Result.failure(IllegalStateException("Daily blessing already claimed today! Return tomorrow."))
-        }
-        val newStreak = user.dailyStreak + 1L
-        val bonusGold = 15L + min(30L, newStreak * 3L)
-        val bonusSilver = 40L + newStreak * 10L
-        val gemReward = GemType.entries[(newStreak.toInt()) % GemType.entries.size]
-        val newGems = user.gems.toMutableMap()
-        newGems[gemReward.name] = (newGems[gemReward.name] ?: 0L) + 1L
-        val newInv = user.inventory.toMutableMap()
-        val bonusItem = if (newStreak % 3L == 0L) "mystery_box" else "food_normal"
-        newInv[bonusItem] = (newInv[bonusItem] ?: 0L) + 1L
-
+        val userRef = db.collection("users").document(uid)
         return try {
-            db.collection("users").document(uid).update(
-                mapOf(
-                    "dailyStreak" to newStreak,
-                    "lastDailyClaimDay" to today,
-                    "goldCoins" to FieldValue.increment(bonusGold),
-                    "silverCoins" to FieldValue.increment(bonusSilver),
-                    "gems" to newGems,
-                    "inventory" to newInv,
+            val summary = db.runTransaction { tx ->
+                val snap = tx.get(userRef)
+                if (!snap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
+                val lastClaim = snap.getString("lastDailyClaimDay").orEmpty()
+                if (lastClaim == today) throw IllegalStateException("Daily blessing already claimed today! Return tomorrow.")
+                val previousStreak = snap.getLong("dailyStreak") ?: 0L
+                val newStreak = if (lastClaim.isBlank()) 1L else {
+                    // ISO yyyy-MM-dd dates: a non-consecutive claim restarts the streak.
+                    val yesterday = java.time.LocalDate.parse(today).minusDays(1).toString()
+                    if (lastClaim == yesterday) previousStreak + 1L else 1L
+                }
+                val gold = 15L + min(30L, newStreak * 3L)
+                val silver = 40L + newStreak * 10L
+                val gem = GemType.entries[(newStreak % GemType.entries.size).toInt()]
+                val gems = longMap(snap, "gems")
+                val inventory = longMap(snap, "inventory")
+                val item = if (newStreak % 3L == 0L) "mystery_box" else "food_normal"
+                gems[gem.name] = (gems[gem.name] ?: 0L) + 1L
+                inventory[item] = (inventory[item] ?: 0L) + 1L
+                tx.update(userRef, mapOf(
+                    "dailyStreak" to newStreak, "lastDailyClaimDay" to today,
+                    "goldCoins" to FieldValue.increment(gold),
+                    "silverCoins" to FieldValue.increment(silver),
+                    "gems" to gems, "inventory" to inventory,
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-            val itemLabel = if (bonusItem == "mystery_box") "1x Enchanted Mystery Chest" else "1x Starberry Pet Biscuits"
-            val summary = "Day $newStreak Streak! +$bonusGold Gold, +$bonusSilver Silver, +1 ${gemReward.label}, $itemLabel"
-            base.sendInboxMessage(
-                targetUid = uid,
-                category = MessageCategory.REWARD,
-                senderName = "Moon Rabbit",
-                animal = MessengerAnimal.RABBIT,
-                title = "Daily Blessing Claimed!",
-                body = summary
-            )
+                ))
+                "Day $newStreak Streak! +$gold Gold, +$silver Silver, +1 ${gem.label}, " +
+                    if (item == "mystery_box") "1x Enchanted Mystery Chest" else "1x Starberry Pet Biscuits"
+            }.await()
+            base.sendInboxMessage(uid, MessageCategory.REWARD, "Moon Rabbit", MessengerAnimal.RABBIT,
+                "Daily Blessing Claimed!", summary)
             Result.success(summary)
         } catch (e: CancellationException) {
             throw e
@@ -68,6 +75,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     // --- MAGICAL STORE & GEM EXCHANGE (NO PETS SOLD) ---
     suspend fun purchaseStoreItem(user: UserAccount, item: StoreItem): Result<String> {
         val uid = base.requireUserId()
+        if (item.id.isBlank() || item.goldCost < 0L || item.silverCost < 0L || item.gemCost < 0L) {
+            return Result.failure(IllegalArgumentException("Store item details are invalid."))
+        }
         if (!item.enabled || item.stock <= 0L) {
             return Result.failure(IllegalStateException("${item.name} is currently out of stock."))
         }
@@ -132,21 +142,26 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun exchangeGemForCoins(user: UserAccount, gem: GemType, qty: Long = 1L): Result<String> {
         val uid = base.requireUserId()
-        val owned = user.gems[gem.name] ?: 0L
-        if (owned < qty) return Result.failure(IllegalStateException("Not enough ${gem.label} to exchange."))
-        val goldGain = (gem.rarity.ordinal + 1) * 12L * qty
-        val silverGain = (gem.rarity.ordinal + 1) * 35L * qty
-        val newGems = user.gems.toMutableMap()
-        if (owned - qty <= 0L) newGems.remove(gem.name) else newGems[gem.name] = owned - qty
+        if (qty <= 0L || qty > 100000L) return Result.failure(IllegalArgumentException("Choose a valid exchange quantity."))
+        val goldGain = (gem.rarity.ordinal + 1L) * 12L * qty
+        val silverGain = (gem.rarity.ordinal + 1L) * 35L * qty
+        val ref = db.collection("users").document(uid)
         return try {
-            db.collection("users").document(uid).update(
-                mapOf(
-                    "gems" to newGems,
+            db.runTransaction { tx ->
+                val snap = tx.get(ref)
+                if (!snap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
+                val gems = longMap(snap, "gems")
+                val owned = gems[gem.name] ?: 0L
+                if (owned < qty) throw IllegalStateException("Not enough ${gem.label} to exchange.")
+                if (owned == qty) gems.remove(gem.name) else gems[gem.name] = owned - qty
+                tx.update(ref, mapOf(
+                    "gems" to gems,
                     "goldCoins" to FieldValue.increment(goldGain),
                     "silverCoins" to FieldValue.increment(silverGain),
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+                ))
+                true
+            }.await()
             Result.success("Exchanged ${qty}x ${gem.label} for +$goldGain Gold & +$silverGain Silver!")
         } catch (e: CancellationException) {
             throw e
@@ -158,30 +173,31 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun openMysteryChest(user: UserAccount): Result<String> {
         val uid = base.requireUserId()
-        val boxes = user.inventory["mystery_box"] ?: 0L
-        if (boxes <= 0L) return Result.failure(IllegalStateException("No Enchanted Mystery Chests in your vault."))
-        val newInv = user.inventory.toMutableMap()
-        if (boxes <= 1L) newInv.remove("mystery_box") else newInv["mystery_box"] = boxes - 1L
-
-        val rollGem = GemType.entries.random()
-        val newGems = user.gems.toMutableMap()
-        newGems[rollGem.name] = (newGems[rollGem.name] ?: 0L) + 1L
-        val goldGain = Random.nextLong(20L, 55L)
-        val silverGain = Random.nextLong(40L, 120L)
-        val bonusPotion = listOf("potion_healing", "potion_growth", "potion_energy", "food_premium").random()
-        newInv[bonusPotion] = (newInv[bonusPotion] ?: 0L) + 1L
-
+        val gem = GemType.entries.random()
+        val gold = Random.nextLong(20L, 55L)
+        val silver = Random.nextLong(40L, 120L)
+        val potion = listOf("potion_healing", "potion_growth", "potion_energy", "food_premium").random()
+        val ref = db.collection("users").document(uid)
         return try {
-            db.collection("users").document(uid).update(
-                mapOf(
-                    "inventory" to newInv,
-                    "gems" to newGems,
-                    "goldCoins" to FieldValue.increment(goldGain),
-                    "silverCoins" to FieldValue.increment(silverGain),
+            db.runTransaction { tx ->
+                val snap = tx.get(ref)
+                if (!snap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
+                val inventory = longMap(snap, "inventory")
+                val boxes = inventory["mystery_box"] ?: 0L
+                if (boxes <= 0L) throw IllegalStateException("No Enchanted Mystery Chests in your vault.")
+                if (boxes == 1L) inventory.remove("mystery_box") else inventory["mystery_box"] = boxes - 1L
+                inventory[potion] = (inventory[potion] ?: 0L) + 1L
+                val gems = longMap(snap, "gems")
+                gems[gem.name] = (gems[gem.name] ?: 0L) + 1L
+                tx.update(ref, mapOf(
+                    "inventory" to inventory, "gems" to gems,
+                    "goldCoins" to FieldValue.increment(gold),
+                    "silverCoins" to FieldValue.increment(silver),
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-            Result.success("Mystery Chest opened! Found +$goldGain Gold, +$silverGain Silver, 1x ${rollGem.label}, and a rare supply!")
+                ))
+                true
+            }.await()
+            Result.success("Mystery Chest opened! Found +$gold Gold, +$silver Silver, 1x ${gem.label}, and a rare supply!")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -193,6 +209,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     // --- PET SPARRING ARENA ---
     suspend fun sendSparringChallenge(user: UserAccount, myPet: OwnedPet, opponent: AcademyProfile, dailyLimit: Long): Result<Unit> {
         val uid = base.requireUserId()
+        if (opponent.authUid.isBlank() || opponent.authUid == uid) {
+            return Result.failure(IllegalArgumentException("Choose another valid academy scholar."))
+        }
         val today = base.todayIso()
         val todayCount = if (user.lastSparDay == today) user.dailySparCount else 0L
         if (todayCount >= dailyLimit) {
@@ -395,6 +414,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     // --- COOPERATIVE DUNGEONS (2-4 PLAYERS, 8 REALMS, 8 MONSTER TYPES) ---
     suspend fun createDungeonRoom(user: UserAccount, myPet: OwnedPet, realm: DungeonRealm, monster: MonsterType, difficulty: String): Result<String> {
         val uid = base.requireUserId()
+        if (difficulty !in setOf("Normal", "Heroic", "Mythic")) {
+            return Result.failure(IllegalArgumentException("Difficulty must be Normal, Heroic, or Mythic."))
+        }
         val mult = when (difficulty) {
             "Heroic" -> 1.5
             "Mythic" -> 2.1
@@ -550,6 +572,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     // --- INBOX & GOD GIFT CLAIMING ---
     suspend fun markInboxRead(msgId: String, archived: Boolean? = null): Result<Unit> {
         val uid = base.requireUserId()
+        if (msgId.isBlank()) return Result.failure(IllegalArgumentException("Message ID is required."))
         val updates = mutableMapOf<String, Any>("read" to true)
         if (archived != null) updates["archived"] = archived
         return try {
@@ -951,6 +974,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun verifyFinePayment(target: UserAccount, amountPaid: Long): Result<Unit> {
         val actorUid = base.requireUserId()
+        if (amountPaid <= 0L) return Result.failure(IllegalArgumentException("Payment amount must be greater than zero."))
         return try {
             val batch = db.batch()
             batch.update(
@@ -1056,6 +1080,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun staffUpdateUserRoleAndHouse(target: UserAccount, newRole: UserRole, newHouseId: String): Result<Unit> {
         val actorUid = base.requireUserId()
+        if (!base.isVerifiedGodSession() && newRole != UserRole.STUDENT && newRole != UserRole.STAFF) {
+            return Result.failure(SecurityException("Only the verified God account can assign privileged roles."))
+        }
         if (newRole == UserRole.GOD && !base.isVerifiedGodSession()) {
             return Result.failure(
                 SecurityException("Only the verified God account can assign the God role.")
@@ -1180,6 +1207,13 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         personalMessage: String = ""
     ): Result<String> {
         val actorUid = base.requireUserId()
+        if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only the verified God account can perform this action."))
+        if (recipient.authUid.isBlank() || itemName.isBlank() || quantity <= 0L) {
+            return Result.failure(IllegalArgumentException("Recipient, item name, and a positive quantity are required."))
+        }
+        if (giftType == GiftType.PET && petCreatureId <= 0L) {
+            return Result.failure(IllegalArgumentException("Select a valid creature for a pet gift."))
+        }
         val giftRef = db.collection("god_gifts").document()
         val summary = when (giftType) {
             GiftType.PET -> "${petStage.label} $itemName (${petStars}★ ${rarity.label})"
@@ -1251,6 +1285,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun godRevokeGift(gift: GodGift): Result<Unit> {
         val actorUid = base.requireUserId()
+        if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only the verified God account can perform this action."))
         if (gift.status != "PENDING") return Result.failure(IllegalStateException("Only PENDING gifts can be revoked."))
         return try {
             val batch = db.batch()
@@ -1280,6 +1315,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun godAdjustUserBalances(target: UserAccount, goldDelta: Long, silverDelta: Long, housePointsDelta: Long): Result<Unit> {
         val actorUid = base.requireUserId()
+        if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only the verified God account can perform this action."))
         return try {
             val batch = db.batch()
             batch.update(
@@ -1320,6 +1356,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun godUpdateUserRole(target: UserAccount, newRole: UserRole, newHouseId: String): Result<Unit> {
         val actorUid = base.requireUserId()
+        if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only the verified God account can perform this action."))
         if (newRole == UserRole.GOD && !base.isVerifiedGodSession()) {
             return Result.failure(SecurityException("Only the verified God account can assign the God role."))
         }
