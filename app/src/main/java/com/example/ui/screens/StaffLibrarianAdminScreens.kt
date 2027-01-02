@@ -252,7 +252,9 @@ fun StaffLibrarianAdminScreen(
                         if (canManageRoles && (!isGodTarget || isVerifiedGod)) {
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                UserRole.entries.forEach { r ->
+                                UserRole.entries.filter { role ->
+                                    isVerifiedGod || role == UserRole.STUDENT || role == UserRole.STAFF
+                                }.forEach { r ->
                                     FilterChip(
                                         selected = target.roleEnum() == r,
                                         onClick = { onStaffUpdateUserRoleAndHouse(target, r, target.houseId.ifBlank { "embercrest" }) },
