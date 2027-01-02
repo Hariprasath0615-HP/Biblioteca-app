@@ -105,9 +105,10 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
                     // Subtle breathing and weight-shift make the companion feel alive.
                     // Both are fully disabled when the user's reduced-motion setting is on.
                     val motion = if (reducedMotion) 0f else bobOffset / 3f
-                    rotationZ = motion * 1.15f
-                    scaleX = 1f + motion.coerceAtLeast(0f) * 0.008f
-                    scaleY = 1f - motion.coerceAtLeast(0f) * 0.006f
+                    // A little squash-and-stretch gives the companion a softer, more organic idle loop.
+                    rotationZ = motion * 1.85f
+                    scaleX = 1f + motion.coerceAtLeast(0f) * 0.018f
+                    scaleY = 1f - motion.coerceAtLeast(0f) * 0.014f
                 }
         ) {
             val w = size.width
@@ -146,6 +147,38 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
                     radius = w * 0.48f,
                     center = Offset(cx, cy)
                 )
+            }
+
+            // Elemental halo is part of each creature's identity, not only a high-rarity effect.
+            if (!isSilhouette) {
+                val primaryElement = species.primaryElement()
+                val secondaryElement = species.secondaryElement()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(primaryElement.color.copy(alpha = if (reducedMotion) 0.12f else 0.22f), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = w * 0.46f
+                    ),
+                    radius = w * 0.46f,
+                    center = Offset(cx, cy)
+                )
+                drawCircle(
+                    color = primaryElement.color.copy(alpha = 0.55f),
+                    radius = w * 0.405f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * 0.009f)
+                )
+                secondaryElement?.let { second ->
+                    drawArc(
+                        color = second.color.copy(alpha = 0.72f),
+                        startAngle = 205f,
+                        sweepAngle = 125f,
+                        useCenter = false,
+                        topLeft = Offset(cx - w * 0.445f, cy - w * 0.445f),
+                        size = Size(w * 0.89f, w * 0.89f),
+                        style = Stroke(width = w * 0.018f)
+                    )
+                }
             }
 
             // Stage proportions
@@ -193,6 +226,19 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
             } else {
                 drawCircle(color = Color.White.copy(alpha = 0.25f), radius = headR * 0.14f, center = Offset(cx - headR * 0.3f, headCy - headR * 0.15f))
                 drawCircle(color = Color.White.copy(alpha = 0.25f), radius = headR * 0.14f, center = Offset(cx + headR * 0.3f, headCy - headR * 0.15f))
+            }
+
+            // Small elemental motes orbit the companion; their positions stay still in reduced-motion mode.
+            if (!isSilhouette) {
+                val elementColor = species.primaryElement().color
+                val motePulse = if (reducedMotion) 0.45f else pulseAlpha
+                for (i in 0..3) {
+                    val angle = (i * 90f + if (reducedMotion) 0f else bobOffset * 5f) * (Math.PI / 180.0)
+                    val mx = cx + (w * 0.43f * cos(angle)).toFloat()
+                    val my = cy + (h * 0.31f * sin(angle)).toFloat()
+                    drawCircle(elementColor.copy(alpha = motePulse), radius = w * 0.024f, center = Offset(mx, my))
+                    drawCircle(Color.White.copy(alpha = motePulse * 0.7f), radius = w * 0.008f, center = Offset(mx - w * 0.008f, my - w * 0.008f))
+                }
             }
 
             // Reaction sparkles
