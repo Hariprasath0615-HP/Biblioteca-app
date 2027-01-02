@@ -646,6 +646,32 @@ class BiblioticaRepository(
                 }
                 batch.commit().await()
             }
+
+            // Always append newly introduced market products to an existing installation.
+            // Existing store inventory, prices and stock are left untouched.
+            val currentStoreIds = db.collection("store_items").get().await().documents.map { it.id }.toSet()
+            val newlyAddedStoreItems = BiblioticaSeedData.defaultStoreItems.filter { it.id !in currentStoreIds }
+            if (newlyAddedStoreItems.isNotEmpty()) {
+                val storeBatch = db.batch()
+                newlyAddedStoreItems.forEach { item ->
+                    storeBatch.set(db.collection("store_items").document(item.id), mapOf(
+                        "name" to item.name,
+                        "category" to item.category,
+                        "description" to item.description,
+                        "rarity" to item.rarity,
+                        "goldCost" to item.goldCost,
+                        "silverCost" to item.silverCost,
+                        "gemType" to item.gemType,
+                        "gemCost" to item.gemCost,
+                        "stock" to item.stock,
+                        "effectType" to item.effectType,
+                        "effectValue" to item.effectValue,
+                        "enabled" to item.enabled,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                }
+                storeBatch.commit().await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
