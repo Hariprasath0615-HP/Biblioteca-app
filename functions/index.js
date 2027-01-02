@@ -4,7 +4,7 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { randomInt } = require("node:crypto");
 
 initializeApp();
-const db = getFirestore();
+const db = getFirestore("ai-studio-android-biblioti-2446c06b-95e3-41c1-9831-5ba091a4a271");
 const TOTAL_SPECIES = 1050;
 const PREFIXES = ["Lumi","Vel","Astra","Bram","Cinder","Dew","Elv","Fae","Glim","Haze","Iris","Jasp","Kestrel","Lark","Moss","Nyx","Opal","Petal","Quill","Rune","Sable","Thorn","Umbra","Vesper","Wisp","Zephyr","Aether","Beryl","Clover","Dusk","Echo","Fern","Garnet","Hollow","Ivory","Juniper","Koi","Lichen","Mirth","Nectar","Onyx","Plume","Quartz","Ripple","Sol","Tinsel","Ursa","Verdant","Willow","Zinnia"];
 const ROOTS = ["puff","whisk","drake","finch","kit","sprout","fin","glint","wisp","marrow","spark","claw","wing","tail","bloom","shell","moth","hound","lynx","newt","owl","hare","stag","sprite","shade","ember","frost","crest","orb","wyrm"];
