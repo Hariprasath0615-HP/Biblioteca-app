@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -81,7 +82,18 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
     }
 
     Box(modifier = modifier) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Subtle breathing and weight-shift make the companion feel alive.
+                    // Both are fully disabled when the user's reduced-motion setting is on.
+                    val motion = if (reducedMotion) 0f else bobOffset / 3f
+                    rotationZ = motion * 1.15f
+                    scaleX = 1f + motion.coerceAtLeast(0f) * 0.008f
+                    scaleY = 1f - motion.coerceAtLeast(0f) * 0.006f
+                }
+        ) {
             val w = size.width
             val h = size.height
             val cx = w * 0.5f
