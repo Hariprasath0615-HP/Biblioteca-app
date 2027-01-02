@@ -399,6 +399,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
         }
     }
 }
+}
 
 @Composable
 fun RegistrationScrollScreen(
