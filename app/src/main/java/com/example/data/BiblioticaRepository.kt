@@ -1045,6 +1045,53 @@ suspend fun hatchInitialEgg(
 }
 
 
+    suspend fun hatchPurchasedEgg(user: UserAccount, itemId: String): Result<OwnedPet> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) {
+            return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
+        }
+        if (!itemId.matches(Regex("^egg_(common|uncommon|rare|epic|legendary)$"))) {
+            return Result.failure(IllegalArgumentException("Only rarity-based eggs can be hatched."))
+        }
+        val uid = requireUserId()
+        return try {
+            val response = com.google.firebase.functions.FirebaseFunctions
+                .getInstance("us-central1")
+                .getHttpsCallable("hatchPurchasedEgg")
+                .call(mapOf("itemId" to itemId))
+                .await()
+            val root = response.data as? Map<*, *>
+                ?: throw IllegalStateException("The hatch service returned an invalid response.")
+            val payload = root["pet"] as? Map<*, *>
+                ?: throw IllegalStateException("The hatch service did not return your companion.")
+            val creatureId = (payload["creatureId"] as? Number)?.toLong()
+                ?: throw IllegalStateException("The hatch result is missing its creature ID.")
+            val species = CreatureCatalog.getById(creatureId.toInt())
+            Result.success(OwnedPet(
+                id = payload["id"] as? String ?: "",
+                userId = uid,
+                creatureId = creatureId,
+                speciesName = species.name,
+                nickname = payload["nickname"] as? String ?: species.name,
+                category = species.category.name,
+                rarity = payload["rarity"] as? String ?: species.rarity.name,
+                stage = payload["stage"] as? String ?: PetStage.BABY.name,
+                stars = (payload["stars"] as? Number)?.toLong() ?: 1L,
+                hp = (payload["hp"] as? Number)?.toLong() ?: 100L,
+                energy = (payload["energy"] as? Number)?.toLong() ?: 100L,
+                power = (payload["power"] as? Number)?.toLong() ?: species.basePower.toLong(),
+                defence = (payload["defence"] as? Number)?.toLong() ?: species.baseDefence.toLong(),
+                xp = (payload["xp"] as? Number)?.toLong() ?: 0L,
+                activeCompanion = payload["activeCompanion"] as? Boolean ?: false,
+                abilityName = species.signatureAbility
+            ))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+
 
     suspend fun switchActivePet(allPets: List<OwnedPet>, targetPet: OwnedPet): Result<Unit> {
         if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
