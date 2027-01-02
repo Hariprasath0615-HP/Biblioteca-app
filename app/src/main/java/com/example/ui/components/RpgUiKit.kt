@@ -23,8 +23,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -405,10 +409,21 @@ fun RpgButton(
     containerColor: Color = MaterialTheme.colorScheme.primary,
     testTag: String = ""
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = LocalReducedMotion.current
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.965f else 1f,
+        animationSpec = if (reducedMotion) snap() else spring(stiffness = 620f, dampingRatio = 0.72f),
+        label = "rpg_button_press"
+    )
+
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .heightIn(min = 48.dp)
             .let { if (testTag.isNotEmpty()) it.testTag(testTag) else it },
         shape = RoundedCornerShape(17.dp),
