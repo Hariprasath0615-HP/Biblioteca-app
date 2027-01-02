@@ -490,12 +490,15 @@ service cloud.firestore {
     match /store_items/{itemId} {
       allow get, list: if isGod() || isStudentOwner(request.auth.uid);
       allow create, delete: if isValidId(itemId) && isGod();
-      // Students may only decrement stock for egg products; God alone manages catalogue data.
+      // Students may only decrement stock for egg chests and hatching boosters.
       allow update: if isValidId(itemId) && (
         isGod() ||
         (isStudentOwner(request.auth.uid) &&
          existing().get('effectType', '') is string &&
-         existing().get('effectType', '').matches('^(EGG|CHEST)_(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY)$|^HATCH_BOOSTER         incoming().stock is int && incoming().stock >= 0 &&
+         existing().get('effectType', '').matches('^(EGG|CHEST)_(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY)$|^HATCH_BOOSTER$') &&
+         incoming().get('effectType', '') == existing().get('effectType', '') &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+         incoming().stock is int && incoming().stock >= 0 &&
          incoming().stock < existing().stock)
       );
     }
