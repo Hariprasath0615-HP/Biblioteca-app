@@ -33,7 +33,10 @@ fun StoreAndVaultScreen(
     onBuyItem: (StoreItem) -> Unit,
     onExchangeGem: (GemType) -> Unit,
     onOpenMysteryChest: () -> Unit,
-    onUseVaultItemOnPet: (String) -> Unit
+    onUseVaultItemOnPet: (String) -> Unit,
+    onOpenRarityChest: (String) -> Unit,
+    onBeginEggHatch: (String) -> Unit,
+    onUseHatchingBooster: () -> Unit
 ) {
     if (!isVerifiedGod && user.roleEnum() != UserRole.STUDENT) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -49,7 +52,10 @@ fun StoreAndVaultScreen(
         listOf("All") + storeItems.map { it.category }.distinct()
     }
     val filteredStore = remember(storeItems, selectedCategory) {
-        storeItems.filter { it.enabled && it.effectType.startsWith("EGG_") && (selectedCategory == "All" || it.category == selectedCategory) }
+        storeItems.filter {
+            it.enabled && (it.effectType.startsWith("CHEST_") || it.effectType == "HATCH_BOOSTER") &&
+                (selectedCategory == "All" || it.category == selectedCategory)
+        }
     }
 
     LazyColumn(
@@ -69,9 +75,9 @@ fun StoreAndVaultScreen(
             RpgCard(containerColor = SoftGoldBg.copy(alpha = 0.65f), borderColor = MutedGold) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Mystic Egg Market", style = MaterialTheme.typography.headlineSmall)
+                        Text("Creature Chest Market", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Purchase eggs by rarity. Every creature is discovered through a luck-based hatch; individual pets are never sold.",
+                            "Buy a chest by rarity, open it to reveal a matching creature egg, then incubate the egg in your bird nest. Individual pets are never sold.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -123,12 +129,12 @@ fun StoreAndVaultScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Choose your discovery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                            Text("Each egg holds a surprise companion.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Choose a rarity chest", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                            Text("Open the chest to receive its matching egg. Buy boosters to shorten incubation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                             Text(
-                                "${filteredStore.size} eggs",
+                                "${filteredStore.size} offers",
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
@@ -154,7 +160,11 @@ fun StoreAndVaultScreen(
                                     .border(BorderStroke(1.dp, rarity.color.copy(alpha = 0.42f)), RoundedCornerShape(20.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                EggRarityIllustration(rarity = rarity, modifier = Modifier.size(120.dp))
+                                if (item.effectType.startsWith("CHEST_")) {
+                                    ChestRarityIllustration(rarity = rarity, modifier = Modifier.size(120.dp))
+                                } else {
+                                    HatchingBoosterIllustration(modifier = Modifier.size(110.dp))
+                                }
                                 Icon(
                                     Icons.Filled.AutoAwesome,
                                     contentDescription = null,
@@ -203,11 +213,18 @@ fun StoreAndVaultScreen(
                             border = BorderStroke(1.dp, rarity.color.copy(alpha = 0.30f))
                         ) {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 8.dp)) {
-                                Text("HATCH DISCOVERY", style = MaterialTheme.typography.labelSmall, color = rarity.color, fontWeight = FontWeight.ExtraBold)
-                                Text(odds, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Text(if (item.effectType == "HATCH_BOOSTER") "INCUBATION BOOST" else "EGG RARITY ODDS", style = MaterialTheme.typography.labelSmall, color = rarity.color, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    if (item.effectType == "HATCH_BOOSTER") "Removes 20 taps from the active egg. Up to four boosters per egg."
+                                    else odds,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
-                        Text("Duplicate species are protected. Every 10th egg in the same tier guarantees a one-tier upgrade.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.effectType.startsWith("CHEST_")) {
+                            Text("The chest reveals an egg first. Its creature stays hidden until the egg has been tapped and hatched.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             val costParts = buildList {
@@ -226,7 +243,11 @@ fun StoreAndVaultScreen(
                                 )
                             }
                             RpgButton(
-                                text = if (item.stock > 0L) "Buy Egg" else "Sold Out",
+                                text = when {
+                                    item.stock <= 0L -> "Sold Out"
+                                    item.effectType == "HATCH_BOOSTER" -> "Buy Booster"
+                                    else -> "Buy Chest"
+                                },
                                 icon = Icons.Filled.ShoppingBag,
                                 onClick = { onBuyItem(item) },
                                 enabled = item.stock > 0L,
@@ -281,9 +302,10 @@ fun StoreAndVaultScreen(
                     RpgCard(modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Scholar's Treasure Vault", style = MaterialTheme.typography.titleMedium)
+                                Text(if (isVerifiedGod) "The Infinite God Vault" else "Scholar's Treasure Vault", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "Avatar Frame: ${user.avatarFrame.replace('_', ' ')}",
+                                    if (isVerifiedGod) "Unlimited access to all stored chests, eggs, boosters and supplies."
+                                    else "Avatar Frame: ${user.avatarFrame.replace('_', ' ')}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -314,12 +336,15 @@ fun StoreAndVaultScreen(
                     items(ownedEntries, key = { it.key }) { (itemId, qty) ->
                         val catalogItem = storeItems.firstOrNull { it.id == itemId }
                         val label = catalogItem?.name ?: itemId.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                        val isEgg = catalogItem?.effectType?.startsWith("EGG_") == true
-                        val isPetConsumable = itemId != "mystery_box" && itemId != "frame_starlight" && !isEgg
+                        val isEgg = itemId.matches(Regex("^egg_(common|uncommon|rare|epic|legendary)$"))
+                        val isChest = itemId.matches(Regex("^chest_(common|uncommon|rare|epic|legendary)$"))
+                        val isBooster = itemId == "hatching_booster"
+                        val isPetConsumable = itemId != "mystery_box" && itemId != "frame_starlight" && !isEgg && !isChest && !isBooster
+                        val shownQty = if (isVerifiedGod) "∞" else "x$qty"
                         RpgCard(modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("$label  (x$qty)", style = MaterialTheme.typography.titleSmall)
+                                    Text("$label  ($shownQty)", style = MaterialTheme.typography.titleSmall)
                                     Text(
                                         catalogItem?.description ?: "Collected academy treasure.",
                                         style = MaterialTheme.typography.bodySmall,
@@ -328,12 +353,30 @@ fun StoreAndVaultScreen(
                                 }
                                 if (itemId == "mystery_box") {
                                     RpgButton(text = "Open", onClick = onOpenMysteryChest, testTag = "vault_open_chest")
+                                } else if (isChest) {
+                                    RpgButton(
+                                        text = "Open Chest",
+                                        icon = Icons.Filled.CardGiftcard,
+                                        containerColor = MutedGold,
+                                        onClick = { onOpenRarityChest(itemId) },
+                                        enabled = isVerifiedGod || qty > 0L,
+                                        testTag = "vault_open_$itemId"
+                                    )
                                 } else if (isEgg) {
                                     RpgButton(
-                                        text = "Hatch Egg",
-                                        icon = Icons.Filled.AutoAwesome,
-                                        onClick = { onUseVaultItemOnPet(itemId) },
-                                        testTag = "vault_hatch_$itemId"
+                                        text = "Place in Nest",
+                                        icon = Icons.Filled.Egg,
+                                        onClick = { onBeginEggHatch(itemId) },
+                                        enabled = isVerifiedGod || qty > 0L,
+                                        testTag = "vault_incubate_$itemId"
+                                    )
+                                } else if (isBooster) {
+                                    RpgButton(
+                                        text = "Apply Booster",
+                                        icon = Icons.Filled.FlashOn,
+                                        onClick = onUseHatchingBooster,
+                                        enabled = user.activeHatchEggId.isNotBlank() && (isVerifiedGod || qty > 0L),
+                                        testTag = "vault_use_hatching_booster"
                                     )
                                 } else if (isPetConsumable) {
                                     RpgButton(
