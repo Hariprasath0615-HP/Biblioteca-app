@@ -108,6 +108,7 @@ val (bobOffset, pulseAlpha, blinkFraction, particlePhase) = if (reducedMotion) {
     }
 
     Box(modifier = modifier) {
+        RpgCinematicAtmosphere(modifier = Modifier.fillMaxSize(), intensity = if (isSilhouette) 0.12f else 0.48f)
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
