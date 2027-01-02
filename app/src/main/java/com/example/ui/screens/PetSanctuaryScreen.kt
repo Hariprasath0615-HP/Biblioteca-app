@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,6 +60,31 @@ fun PetSanctuaryScreen(
     var reaction by remember { mutableStateOf(PetReaction.IDLE) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var nicknameDraft by remember { mutableStateOf("") }
+    var newlyHatchedPet by remember { mutableStateOf<OwnedPet?>(null) }
+    var revealAnimationReady by remember { mutableStateOf(false) }
+    var knownPetIds by remember { mutableStateOf(pets.map { it.id }.toSet()) }
+    val reducedMotion = LocalReducedMotion.current
+    val revealScale by animateFloatAsState(
+        targetValue = if (revealAnimationReady || reducedMotion) 1f else 0.86f,
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 360f),
+        label = "hatch_reveal_scale"
+    )
+
+    LaunchedEffect(pets.map { it.id }) {
+        val currentIds = pets.map { it.id }.toSet()
+        val newPet = pets.firstOrNull { it.id !in knownPetIds && it.giftOrigin != "GOD" && it.id.isNotBlank() }
+        knownPetIds = currentIds
+        if (newPet != null) {
+            newlyHatchedPet = newPet
+            revealAnimationReady = false
+            if (!reducedMotion) {
+                delay(70)
+                revealAnimationReady = true
+            } else {
+                revealAnimationReady = true
+            }
+        }
+    }
 
     LaunchedEffect(reaction) {
         if (reaction != PetReaction.IDLE) {
@@ -340,6 +370,88 @@ fun PetSanctuaryScreen(
     }
 
     
+if (newlyHatchedPet != null) {
+    val revealPet = newlyHatchedPet!!
+    val revealSpecies = CreatureCatalog.getById(revealPet.creatureId.toInt())
+    Dialog(onDismissRequest = { newlyHatchedPet = null }) {
+        RpgCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = revealScale
+                    scaleY = revealScale
+                },
+            borderColor = revealPet.rarityEnum().color,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Icon(
+                    Icons.Filled.AutoAwesome,
+                    contentDescription = null,
+                    tint = revealPet.rarityEnum().color,
+                    modifier = Modifier.size(30.dp)
+                )
+                Text(
+                    "A NEW COMPANION!",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = revealPet.rarityEnum().color,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    revealPet.nickname.ifBlank { revealPet.speciesName },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                MonsterIllustration(
+                    species = revealSpecies,
+                    stage = revealPet.stageEnum(),
+                    stars = revealPet.stars.toInt(),
+                    condition = revealPet.conditionEnum(),
+                    reaction = PetReaction.HAPPY,
+                    hasAccessory = revealPet.accessoryId.isNotBlank(),
+                    modifier = Modifier.size(190.dp)
+                )
+                RarityBadge(revealPet.rarityEnum())
+                Text(
+                    revealPet.speciesName.ifBlank { revealSpecies.stageDisplayName(revealPet.stageEnum()) },
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Surface(
+                    shape = RoundedCornerShape(15.dp),
+                    color = revealPet.rarityEnum().color.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, revealPet.rarityEnum().color.copy(alpha = 0.35f))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("COMPANION STATS", style = MaterialTheme.typography.labelSmall, color = revealPet.rarityEnum().color, fontWeight = FontWeight.Bold)
+                        Text("HP ${revealPet.hp}/100   •   Power ${revealPet.power}   •   Defence ${revealPet.defence}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text("Ability: ${revealPet.abilityName}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    "Your academy adventure just found a new friend.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                RpgButton(
+                    text = "Meet My Companion",
+                    icon = Icons.Filled.Favorite,
+                    onClick = { newlyHatchedPet = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = revealPet.rarityEnum().color,
+                    testTag = "dismiss_hatch_reveal"
+                )
+            }
+        }
+    }
+}
+
 if (showRenameDialog && activePet != null) {
     AlertDialog(
         onDismissRequest = {
