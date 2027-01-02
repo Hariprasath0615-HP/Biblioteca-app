@@ -138,7 +138,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     if (owned == gemCost) gems.remove(gemType) else gems[gemType] = owned - gemCost
                 }
 
-                inventory[item.id] = (inventory[item.id] ?: 0L) + 1L
+                inventory[item.id] = if (godSession) Long.MAX_VALUE else (inventory[item.id] ?: 0L) + 1L
                 tx.update(userRef, mapOf(
                     "inventory" to inventory,
                     "gems" to gems,
