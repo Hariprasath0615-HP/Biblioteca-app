@@ -112,6 +112,40 @@ fun StoreAndVaultScreen(
                     }
                 }
             }
+        openingChestId?.let { chestId ->
+            val rarityKey = chestId.substringAfter("chest_", "").substringBefore("_").uppercase()
+            val chestRarity = PetRarity.values().firstOrNull { it.name == rarityKey } ?: PetRarity.COMMON
+            Dialog(onDismissRequest = { openingChestId = null }) {
+                RpgCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color(0xFF211936),
+                    borderColor = chestRarity.color
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("TREASURE UNSEALED", style = MaterialTheme.typography.labelLarge, color = MutedGold, fontWeight = FontWeight.Black)
+                        Text("A magical chest is opening…", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(190.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                Modifier.size(176.dp).background(
+                                    Brush.radialGradient(listOf(chestRarity.color.copy(alpha = 0.48f), Color.Transparent)),
+                                    RoundedCornerShape(100)
+                                )
+                            )
+                            ChestOpeningIllustration(
+                                rarity = chestRarity,
+                                openProgress = chestReveal,
+                                modifier = Modifier.size(172.dp).graphicsLayer {
+                                    val bounce = kotlin.math.sin(chestReveal * Math.PI).toFloat()
+                                    scaleX = 0.88f + bounce * 0.10f
+                                    scaleY = 0.88f + bounce * 0.10f
+                                }
         }
 
         item {
@@ -415,40 +449,6 @@ fun StoreAndVaultScreen(
 }
 
 
-    openingChestId?.let { chestId ->
-        val rarityKey = chestId.substringAfter("chest_", "").substringBefore("_").uppercase()
-        val chestRarity = PetRarity.values().firstOrNull { it.name == rarityKey } ?: PetRarity.COMMON
-        Dialog(onDismissRequest = { openingChestId = null }) {
-            RpgCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = Color(0xFF211936),
-                borderColor = chestRarity.color
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("TREASURE UNSEALED", style = MaterialTheme.typography.labelLarge, color = MutedGold, fontWeight = FontWeight.Black)
-                    Text("A magical chest is opening…", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(190.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            Modifier.size(176.dp).background(
-                                Brush.radialGradient(listOf(chestRarity.color.copy(alpha = 0.48f), Color.Transparent)),
-                                RoundedCornerShape(100)
-                            )
-                        )
-                        ChestOpeningIllustration(
-                            rarity = chestRarity,
-                            openProgress = chestReveal,
-                            modifier = Modifier.size(172.dp).graphicsLayer {
-                                val bounce = kotlin.math.sin(chestReveal * Math.PI).toFloat()
-                                scaleX = 0.88f + bounce * 0.10f
-                                scaleY = 0.88f + bounce * 0.10f
-                            }
                         )
                     }
                     LinearProgressIndicator(
