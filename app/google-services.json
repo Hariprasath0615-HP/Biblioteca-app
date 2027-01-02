@@ -14,35 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "53414099534-9bn3f4422ov51dkdrt98vgmdja150vre.apps.googleusercontent.com",
+          "client_id": "53414099534-6irt7d1rd2hov23erletd3q5o14duqgk.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.aistudio.bibliotica.dqjedw",
-            "certificate_hash": "173c351f0a53c89d5e21243bfe02f4df38942e0a"
-          }
-        },
-        {
-          "client_id": "53414099534-aeddrod1vtr39238pikf1f45kmis8ep4.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.bibliotica.dqjedw",
-            "certificate_hash": "73aed3914228d08ba8aeaea8a3f1dba41a4b9539"
-          }
-        },
-        {
-          "client_id": "53414099534-h73r4ro0n4eq6rmnooo590uf1sgan61n.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.bibliotica.dqjedw",
-            "certificate_hash": "2767502d93711f526649ab362874f8c2b23cc673"
-          }
-        },
-        {
-          "client_id": "53414099534-pcb6nm0oklfo83s0tieu3779duoqfbm3.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.bibliotica.dqjedw",
-            "certificate_hash": "76ad65d241e96eaf98d9cc9677449b92097b2d93"
+            "certificate_hash": "c5051fee15fd8e95687cd81ced06342eeb4191ff"
           }
         },
         {
