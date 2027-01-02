@@ -39,8 +39,8 @@ fun MonsterIllustration(
 ) {
    val reducedMotion = LocalReducedMotion.current
 
-val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
-    Triple(0f, 0.4f, 1f)
+val (bobOffset, pulseAlpha, blinkFraction, particlePhase) = if (reducedMotion) {
+    listOf(0f, 0.4f, 1f, 0f)
 } else {
     val infiniteTransition = rememberInfiniteTransition(
         label = "pet_idle"
@@ -88,7 +88,17 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
         label = "blink"
     )
 
-    Triple(bob, pulse, blink)
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "elemental_orbit"
+    )
+
+    listOf(bob, pulse, blink, phase)
 }
 
     val dy = if (reducedMotion) 0f else when (reaction) {
@@ -163,20 +173,35 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
                     center = Offset(cx, cy)
                 )
                 drawCircle(
-                    color = primaryElement.color.copy(alpha = 0.55f),
+                    color = primaryElement.color.copy(alpha = 0.34f),
                     radius = w * 0.405f,
                     center = Offset(cx, cy),
                     style = Stroke(width = w * 0.009f)
                 )
-                secondaryElement?.let { second ->
+                // Two moving energy ribbons give each element a more premium game aura.
+                if (!reducedMotion) {
                     drawArc(
-                        color = second.color.copy(alpha = 0.72f),
-                        startAngle = 205f,
-                        sweepAngle = 125f,
+                        brush = Brush.sweepGradient(
+                            listOf(Color.Transparent, primaryElement.color.copy(alpha = 0.95f), Color.White.copy(alpha = 0.78f), Color.Transparent),
+                            center = Offset(cx, cy)
+                        ),
+                        startAngle = particlePhase - 35f,
+                        sweepAngle = 92f,
                         useCenter = false,
                         topLeft = Offset(cx - w * 0.445f, cy - w * 0.445f),
                         size = Size(w * 0.89f, w * 0.89f),
-                        style = Stroke(width = w * 0.018f)
+                        style = Stroke(width = w * 0.026f, cap = StrokeCap.Round)
+                    )
+                }
+                secondaryElement?.let { second ->
+                    drawArc(
+                        color = second.color.copy(alpha = 0.72f),
+                        startAngle = 205f - particlePhase * 0.42f,
+                        sweepAngle = 125f,
+                        useCenter = false,
+                        topLeft = Offset(cx - w * 0.465f, cy - w * 0.465f),
+                        size = Size(w * 0.93f, w * 0.93f),
+                        style = Stroke(width = w * 0.012f, cap = StrokeCap.Round)
                     )
                 }
             }
@@ -207,7 +232,31 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
             val headCy = cy - bh * (if (stage == PetStage.BABY) 0.46f else 0.56f)
             drawEarsOrHorns(species.earHornType, cx, headCy, headR, stage, bodyColor, accentColor, outline, strokeW)
 
-            drawCircle(color = bodyColor, radius = headR, center = Offset(cx, headCy))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isSilhouette) 0f else 0.24f),
+                        bodyColor,
+                        bodyColor.copy(red = (bodyColor.red * 0.72f).coerceIn(0f, 1f), green = (bodyColor.green * 0.72f).coerceIn(0f, 1f), blue = (bodyColor.blue * 0.72f).coerceIn(0f, 1f))
+                    ),
+                    center = Offset(cx - headR * 0.28f, headCy - headR * 0.36f),
+                    radius = headR * 1.65f
+                ),
+                radius = headR,
+                center = Offset(cx, headCy)
+            )
+            // A curved specular highlight gives the head a soft, polished 3D finish.
+            if (!isSilhouette) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.22f),
+                    startAngle = 205f,
+                    sweepAngle = 105f,
+                    useCenter = false,
+                    topLeft = Offset(cx - headR * 0.76f, headCy - headR * 0.76f),
+                    size = Size(headR * 1.52f, headR * 1.52f),
+                    style = Stroke(width = headR * 0.11f, cap = StrokeCap.Round)
+                )
+            }
             drawCircle(color = outline, radius = headR, center = Offset(cx, headCy), style = Stroke(width = strokeW))
 
             // 5. Face (skip details for undiscovered silhouette, show cute ? glint instead)
@@ -232,12 +281,19 @@ val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
             if (!isSilhouette) {
                 val elementColor = species.primaryElement().color
                 val motePulse = if (reducedMotion) 0.45f else pulseAlpha
-                for (i in 0..3) {
-                    val angle = (i * 90f + if (reducedMotion) 0f else bobOffset * 5f) * (Math.PI / 180.0)
-                    val mx = cx + (w * 0.43f * cos(angle)).toFloat()
-                    val my = cy + (h * 0.31f * sin(angle)).toFloat()
-                    drawCircle(elementColor.copy(alpha = motePulse), radius = w * 0.024f, center = Offset(mx, my))
-                    drawCircle(Color.White.copy(alpha = motePulse * 0.7f), radius = w * 0.008f, center = Offset(mx - w * 0.008f, my - w * 0.008f))
+                for (i in 0..5) {
+                    val angle = (i * 60f + particlePhase) * (Math.PI / 180.0)
+                    val orbit = if (i % 2 == 0) 0.43f else 0.49f
+                    val mx = cx + (w * orbit * cos(angle)).toFloat()
+                    val my = cy + (h * (orbit * 0.72f) * sin(angle)).toFloat()
+                    val moteSize = w * if (i % 2 == 0) 0.027f else 0.016f
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(Color.White.copy(alpha = motePulse), elementColor.copy(alpha = motePulse * 0.78f), Color.Transparent)),
+                        radius = moteSize * 2.3f,
+                        center = Offset(mx, my)
+                    )
+                    drawCircle(elementColor.copy(alpha = motePulse), radius = moteSize, center = Offset(mx, my))
+                    drawCircle(Color.White.copy(alpha = motePulse * 0.88f), radius = moteSize * 0.32f, center = Offset(mx - moteSize * 0.24f, my - moteSize * 0.24f))
                 }
             }
 
