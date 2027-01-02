@@ -231,6 +231,9 @@ private fun AuthenticatedBiblioticaShell(
             }
         }
         is UiState.Success -> {
+            if (isVerifiedGod) {
+                LaunchedEffect(firebaseUser.uid) { vm.repo.autoBootstrapInitialAccountIfNeeded() }
+            }
             val account = state.data?.let { loaded ->
                 // The verified owner identity always overrides stale Firestore role data.
                 if (isVerifiedGod) loaded.copy(role = UserRole.GOD.name, approvalStatus = ApprovalStatus.APPROVED.name) else loaded
