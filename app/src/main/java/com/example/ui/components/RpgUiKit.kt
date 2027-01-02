@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -23,6 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -31,6 +36,82 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.*
 import com.example.ui.theme.*
+
+
+/**
+ * Original rarity-coded egg artwork drawn with Compose Canvas.
+ * Each tier has its own shell palette, markings and magical accents.
+ */
+@Composable
+fun EggRarityIllustration(
+    rarity: PetRarity,
+    modifier: Modifier = Modifier.size(116.dp)
+) {
+    val (shellTop, shellBottom, accent, glow) = when (rarity) {
+        PetRarity.COMMON -> listOf(Color(0xFFFFE7B8), Color(0xFFB97945), Color(0xFFFFF4D6), Color(0xFFE7A85C))
+        PetRarity.UNCOMMON -> listOf(Color(0xFFD9F7D5), Color(0xFF4E9B70), Color(0xFFF2FFE7), Color(0xFF76D69A))
+        PetRarity.RARE -> listOf(Color(0xFFD6EDFF), Color(0xFF477BC8), Color(0xFFF2FAFF), Color(0xFF75C7FF))
+        PetRarity.EPIC -> listOf(Color(0xFFEBD9FF), Color(0xFF8050C8), Color(0xFFFFF0FF), Color(0xFFCB8BFF))
+        PetRarity.LEGENDARY -> listOf(Color(0xFFFFE9A8), Color(0xFFB66B27), Color(0xFFFFF9D9), Color(0xFFFFD45E))
+    }
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.51f
+        val eggW = w * 0.57f
+        val eggH = h * 0.72f
+        drawCircle(
+            brush = Brush.radialGradient(listOf(glow.copy(alpha = 0.42f), glow.copy(alpha = 0.08f), Color.Transparent), center = Offset(cx, cy), radius = w * 0.58f),
+            radius = w * 0.58f,
+            center = Offset(cx, cy)
+        )
+        drawOval(
+            color = Color(0xFF342344).copy(alpha = 0.16f),
+            topLeft = Offset(cx - eggW * 0.46f, cy + eggH * 0.40f),
+            size = Size(eggW * 0.92f, eggH * 0.13f)
+        )
+        val egg = Path().apply {
+            moveTo(cx, cy - eggH * 0.52f)
+            cubicTo(cx + eggW * 0.42f, cy - eggH * 0.46f, cx + eggW * 0.61f, cy + eggH * 0.06f, cx + eggW * 0.46f, cy + eggH * 0.35f)
+            cubicTo(cx + eggW * 0.34f, cy + eggH * 0.59f, cx - eggW * 0.34f, cy + eggH * 0.59f, cx - eggW * 0.46f, cy + eggH * 0.35f)
+            cubicTo(cx - eggW * 0.61f, cy + eggH * 0.06f, cx - eggW * 0.42f, cy - eggH * 0.46f, cx, cy - eggH * 0.52f)
+            close()
+        }
+        drawPath(egg, brush = Brush.linearGradient(listOf(shellTop, shellBottom), start = Offset(cx - eggW * 0.5f, cy - eggH * 0.4f), end = Offset(cx + eggW * 0.4f, cy + eggH * 0.5f)))
+        drawPath(egg, color = Color(0xFF352344), style = Stroke(width = w * 0.025f))
+        // A soft curved band and shell glints make the egg read as a crafted game item.
+        drawArc(accent.copy(alpha = 0.82f), 18f, 144f, false, Offset(cx - eggW * 0.40f, cy - eggH * 0.05f), Size(eggW * 0.80f, eggH * 0.42f), style = Stroke(width = w * 0.045f))
+        drawOval(color = Color.White.copy(alpha = 0.55f), topLeft = Offset(cx - eggW * 0.24f, cy - eggH * 0.30f), size = Size(eggW * 0.12f, eggH * 0.20f))
+        drawCircle(accent, radius = w * 0.035f, center = Offset(cx + eggW * 0.22f, cy - eggH * 0.12f))
+        drawCircle(accent.copy(alpha = 0.75f), radius = w * 0.025f, center = Offset(cx - eggW * 0.20f, cy + eggH * 0.18f))
+        when (rarity) {
+            PetRarity.COMMON -> {
+                drawCircle(accent, w * 0.035f, Offset(cx, cy + eggH * 0.02f))
+                drawCircle(accent, w * 0.022f, Offset(cx + eggW * 0.20f, cy + eggH * 0.27f))
+            }
+            PetRarity.UNCOMMON -> {
+                drawOval(accent, Offset(cx - eggW * 0.10f, cy - eggH * 0.02f), Size(eggW * 0.20f, eggH * 0.12f))
+                drawLine(shellTop, Offset(cx, cy - eggH * 0.08f), Offset(cx, cy + eggH * 0.09f), w * 0.018f)
+            }
+            PetRarity.RARE -> {
+                drawLine(accent, Offset(cx - eggW * 0.18f, cy + eggH * 0.04f), Offset(cx + eggW * 0.18f, cy + eggH * 0.04f), w * 0.025f)
+                drawLine(accent, Offset(cx, cy - eggH * 0.08f), Offset(cx, cy + eggH * 0.16f), w * 0.025f)
+            }
+            PetRarity.EPIC -> {
+                drawCircle(accent, w * 0.055f, Offset(cx, cy + eggH * 0.08f))
+                drawCircle(shellTop, w * 0.022f, Offset(cx, cy + eggH * 0.08f))
+                drawLine(accent, Offset(cx - eggW * 0.25f, cy + eggH * 0.24f), Offset(cx + eggW * 0.25f, cy + eggH * 0.24f), w * 0.022f)
+            }
+            PetRarity.LEGENDARY -> {
+                drawCircle(accent, w * 0.07f, Offset(cx, cy + eggH * 0.08f))
+                drawCircle(shellTop, w * 0.03f, Offset(cx, cy + eggH * 0.08f))
+                drawLine(accent, Offset(cx, cy - eggH * 0.22f), Offset(cx, cy - eggH * 0.40f), w * 0.025f)
+                drawLine(accent, Offset(cx - eggW * 0.12f, cy - eggH * 0.30f), Offset(cx + eggW * 0.12f, cy - eggH * 0.30f), w * 0.025f)
+            }
+        }
+    }
+}
 
 @Composable
 fun RpgCard(
