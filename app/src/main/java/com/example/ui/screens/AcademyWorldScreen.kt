@@ -88,6 +88,7 @@ fun AcademyWorldScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+                RpgCinematicAtmosphere(modifier = Modifier.fillMaxSize(), intensity = 0.88f)
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
