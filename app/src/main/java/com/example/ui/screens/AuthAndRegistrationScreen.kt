@@ -492,6 +492,7 @@ fun RegistrationScrollScreen(
         }
     }
 }
+}
 
 @Composable
 fun PendingApprovalScreen(user: UserAccount, onSignOut: () -> Unit) {
@@ -557,4 +558,5 @@ fun PendingApprovalScreen(user: UserAccount, onSignOut: () -> Unit) {
             }
         }
     }
+}
 }
