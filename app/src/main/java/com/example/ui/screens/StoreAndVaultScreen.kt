@@ -452,7 +452,7 @@ fun StoreAndVaultScreen(
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { chestReveal.coerceIn(0f, 1f) },
+                        progress = chestReveal.coerceIn(0f, 1f),
                         modifier = Modifier.fillMaxWidth(0.82f),
                         color = chestRarity.color,
                         trackColor = Color.White.copy(alpha = 0.16f)
