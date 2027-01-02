@@ -153,6 +153,150 @@ fun EggRarityIllustration(
     }
 }
 
+
+/** A collectible rarity chest, drawn in original Bibliotica artwork. */
+@Composable
+fun ChestRarityIllustration(
+    rarity: PetRarity,
+    modifier: Modifier = Modifier.size(116.dp)
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val main = rarity.color
+        val dark = main.copy(alpha = 0.72f)
+        val gold = Color(0xFFFFD978)
+        val ink = Color(0xFF30243F)
+        drawOval(Color.Black.copy(alpha = 0.14f), Offset(w * 0.15f, h * 0.83f), Size(w * 0.70f, h * 0.09f))
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(main.copy(alpha = 0.98f), dark)),
+            topLeft = Offset(w * 0.15f, h * 0.38f),
+            size = Size(w * 0.70f, h * 0.43f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.09f)
+        )
+        drawRoundRect(
+            color = ink.copy(alpha = 0.9f),
+            topLeft = Offset(w * 0.15f, h * 0.38f),
+            size = Size(w * 0.70f, h * 0.43f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.09f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.025f)
+        )
+        val lid = Path().apply {
+            moveTo(w * 0.12f, h * 0.40f)
+            lineTo(w * 0.18f, h * 0.24f)
+            quadraticTo(w * 0.50f, h * 0.15f, w * 0.82f, h * 0.24f)
+            lineTo(w * 0.88f, h * 0.40f)
+            close()
+        }
+        drawPath(lid, Brush.verticalGradient(listOf(main.copy(alpha = 0.98f), gold.copy(alpha = 0.55f))))
+        drawPath(lid, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.025f))
+        drawRoundRect(gold, Offset(w * 0.44f, h * 0.37f), Size(w * 0.12f, h * 0.45f), androidx.compose.ui.geometry.CornerRadius(w * 0.025f))
+        drawRoundRect(ink.copy(alpha = 0.55f), Offset(w * 0.47f, h * 0.52f), Size(w * 0.06f, h * 0.16f), androidx.compose.ui.geometry.CornerRadius(w * 0.02f))
+        drawCircle(gold, w * 0.08f, Offset(w * 0.50f, h * 0.60f))
+        drawCircle(Color.White.copy(alpha = 0.62f), w * 0.035f, Offset(w * 0.32f, h * 0.48f))
+        drawCircle(Color.White.copy(alpha = 0.45f), w * 0.022f, Offset(w * 0.70f, h * 0.55f))
+        if (rarity >= PetRarity.EPIC) {
+            drawCircle(gold.copy(alpha = 0.8f), w * 0.035f, Offset(w * 0.22f, h * 0.16f))
+            drawCircle(gold.copy(alpha = 0.8f), w * 0.028f, Offset(w * 0.77f, h * 0.12f))
+        }
+    }
+}
+
+/** Bird nest cradle placed directly beneath incubating eggs. */
+@Composable
+fun BirdNestIllustration(modifier: Modifier = Modifier.size(width = 176.dp, height = 58.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val twig = Color(0xFF80543C)
+        val twigLight = Color(0xFFB98255)
+        val shadow = Color(0xFF4A302C)
+        drawOval(Color.Black.copy(alpha = 0.14f), Offset(w * 0.12f, h * 0.72f), Size(w * 0.76f, h * 0.20f))
+        // Interwoven lower twigs.
+        for (i in 0..8) {
+            val x = w * (0.16f + i * 0.085f)
+            val y = h * (0.45f + (i % 3) * 0.055f)
+            drawLine(twig, Offset(x - w * 0.08f, y + h * 0.28f), Offset(x + w * 0.10f, y - h * 0.10f), w * 0.025f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(twigLight, Offset(x - w * 0.11f, y + h * 0.10f), Offset(x + w * 0.09f, y + h * 0.24f), w * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        val bowl = Path().apply {
+            moveTo(w * 0.12f, h * 0.40f)
+            quadraticTo(w * 0.50f, h * 1.08f, w * 0.88f, h * 0.40f)
+            quadraticTo(w * 0.80f, h * 0.91f, w * 0.50f, h * 0.92f)
+            quadraticTo(w * 0.20f, h * 0.91f, w * 0.12f, h * 0.40f)
+            close()
+        }
+        drawPath(bowl, Brush.verticalGradient(listOf(twigLight, shadow)))
+        drawPath(bowl, twig, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.018f))
+        for (i in 0..6) {
+            val x = w * (0.18f + i * 0.105f)
+            val y = h * (0.56f + (i % 2) * 0.07f)
+            drawLine(twigLight, Offset(x - w * 0.06f, y), Offset(x + w * 0.07f, y + h * 0.13f), w * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        // A few fresh leaves make the nest feel cared for.
+        val leaf = Path().apply {
+            moveTo(w * 0.16f, h * 0.53f)
+            quadraticTo(w * 0.02f, h * 0.28f, w * 0.28f, h * 0.38f)
+            quadraticTo(w * 0.25f, h * 0.55f, w * 0.16f, h * 0.53f)
+        }
+        drawPath(leaf, Color(0xFF78A66A))
+        drawPath(leaf, Color(0xFF456A47), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.012f))
+        drawLine(Color(0xFFD8BE82), Offset(w * 0.30f, h * 0.16f), Offset(w * 0.42f, h * 0.30f), w * 0.025f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(Color(0xFFD8BE82), Offset(w * 0.58f, h * 0.30f), Offset(w * 0.73f, h * 0.12f), w * 0.025f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+@Composable
+fun HatchingBoosterIllustration(modifier: Modifier = Modifier.size(116.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val glass = Color(0xFF8DC8D6)
+        val ink = Color(0xFF34405B)
+        val gold = Color(0xFFFFD978)
+        drawCircle(gold.copy(alpha = 0.18f), w * 0.42f, Offset(w * 0.5f, h * 0.5f))
+        drawRoundRect(ink, Offset(w * 0.34f, h * 0.34f), Size(w * 0.32f, h * 0.50f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f))
+        drawRoundRect(glass, Offset(w * 0.37f, h * 0.42f), Size(w * 0.26f, h * 0.36f), androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
+        drawRoundRect(gold, Offset(w * 0.40f, h * 0.25f), Size(w * 0.20f, h * 0.12f), androidx.compose.ui.geometry.CornerRadius(w * 0.025f))
+        val feather = Path().apply {
+            moveTo(w * 0.52f, h * 0.18f)
+            quadraticTo(w * 0.88f, h * 0.02f, w * 0.74f, h * 0.42f)
+            quadraticTo(w * 0.58f, h * 0.38f, w * 0.52f, h * 0.18f)
+        }
+        drawPath(feather, gold)
+        drawLine(ink, Offset(w * 0.54f, h * 0.20f), Offset(w * 0.68f, h * 0.40f), w * 0.015f)
+        drawCircle(Color.White.copy(alpha = 0.72f), w * 0.028f, Offset(w * 0.44f, h * 0.53f))
+    }
+}
+
+/** Shared magical ambience for login and all academy destinations. */
+@Composable
+fun RpgAmbientBackdrop(modifier: Modifier = Modifier) {
+    val reducedMotion = LocalReducedMotion.current
+    val transition = rememberInfiniteTransition(label = "academy_ambient")
+    val glow by transition.animateFloat(
+        initialValue = 0.10f,
+        targetValue = if (reducedMotion) 0.10f else 0.22f,
+        animationSpec = if (reducedMotion) snap() else infiniteRepeatable(tween(4200), RepeatMode.Reverse),
+        label = "academy_glow"
+    )
+    val palette = MaterialTheme.colorScheme
+    Canvas(modifier = modifier) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    palette.primary.copy(alpha = 0.025f),
+                    Color.Transparent,
+                    palette.tertiary.copy(alpha = 0.035f)
+                )
+            )
+        )
+        drawCircle(palette.primary.copy(alpha = glow), size.minDimension * 0.20f, Offset(size.width * 0.04f, size.height * 0.18f))
+        drawCircle(palette.tertiary.copy(alpha = glow * 0.7f), size.minDimension * 0.24f, Offset(size.width * 0.98f, size.height * 0.70f))
+        drawCircle(MutedGold.copy(alpha = glow * 0.45f), size.minDimension * 0.13f, Offset(size.width * 0.82f, size.height * 0.12f))
+    }
+}
+
 @Composable
 fun RpgCard(
     modifier: Modifier = Modifier,
