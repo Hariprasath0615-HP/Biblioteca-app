@@ -119,11 +119,9 @@ fun AcademyWorldScreen(
                         modifier = Modifier.align(Alignment.CenterEnd).padding(top = 18.dp, end = 12.dp).size(142.dp)
                     )
                 } else {
-                    MessengerAnimalIllustration(
-                        MessengerAnimal.BABY_DRAGON,
-                        sizeDp = 132.dp,
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = 20.dp, end = 10.dp)
-                    )
+                    Box(Modifier.align(Alignment.CenterEnd).padding(top = 20.dp, end = 10.dp)) {
+                        MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 132.dp)
+                    }
                 }
                 Column(
                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
