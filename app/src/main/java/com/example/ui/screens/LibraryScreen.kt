@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -63,7 +64,7 @@ fun LibraryScreen(
     ) {
         item {
             Box(
-                modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(22.dp))
+                modifier = Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(24.dp)).border(1.5.dp, MutedGold.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
             ) {
                 Image(
                     painter = painterResource(R.drawable.img_grand_library),
@@ -74,6 +75,21 @@ fun LibraryScreen(
                 Box(
                     modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC1E1833))))
                 )
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xD9211A3A),
+                    border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.78f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = MutedGold, modifier = Modifier.size(15.dp))
+                        Text("ARCHIVE OPEN", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                     Text("The Grand Library", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                     Text(
