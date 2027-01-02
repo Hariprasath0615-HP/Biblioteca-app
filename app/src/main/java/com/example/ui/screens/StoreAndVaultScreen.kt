@@ -441,13 +441,13 @@ fun StoreAndVaultScreen(
                                 RoundedCornerShape(100)
                             )
                         )
-                        ChestRarityIllustration(
+                        ChestOpeningIllustration(
                             rarity = chestRarity,
-                            modifier = Modifier.size(164.dp).graphicsLayer {
+                            openProgress = chestReveal,
+                            modifier = Modifier.size(172.dp).graphicsLayer {
                                 val bounce = kotlin.math.sin(chestReveal * Math.PI).toFloat()
-                                scaleX = 0.78f + chestReveal * 0.22f + bounce * 0.12f
-                                scaleY = 0.78f + chestReveal * 0.22f + bounce * 0.12f
-                                rotationZ = (1f - chestReveal) * -8f
+                                scaleX = 0.88f + bounce * 0.10f
+                                scaleY = 0.88f + bounce * 0.10f
                             }
                         )
                     }
