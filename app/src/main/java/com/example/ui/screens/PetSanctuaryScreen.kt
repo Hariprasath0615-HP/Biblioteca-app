@@ -189,6 +189,26 @@ fun PetSanctuaryScreen(
                                 .testTag("active_pet_canvas")
                         )
 
+                        if (reaction != PetReaction.IDLE) {
+                            Surface(
+                                color = Color(0xFFFDF7FF),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, Color(0xFFD8B7F2))
+                            ) {
+                                Text(
+                                    when (reaction) {
+                                        PetReaction.HAPPY -> "${activePet.nickname} is happy to see you! ✨"
+                                        PetReaction.HEAL -> "${activePet.nickname} feels better! 💚"
+                                        PetReaction.LEVEL_UP -> "${activePet.nickname} is growing stronger! ⭐"
+                                        PetReaction.IDLE -> ""
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFF39264D),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+
                         Surface(color = Color(0xEEFAF6FF), shape = RoundedCornerShape(50)) {
                             Text(
                                 "${species.stageDisplayName(activePet.stageEnum())} • ${activePet.stageEnum().label} Stage • ${activePet.conditionEnum().label}",
