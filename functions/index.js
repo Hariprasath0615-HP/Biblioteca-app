@@ -236,6 +236,95 @@ exports.hatchPurchasedEgg = onCall({ region: "us-central1", enforceAppCheck: fal
 
 
 // --- RARITY CHESTS AND TAP-TO-HATCH PURCHASED EGGS ---
+exports.recordEggTap = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before warming your egg.");
+  const uid = request.auth.uid;
+  const userRef = db.collection("users").doc(uid);
+  // Bibliotica's academy is operated on India Standard Time (UTC+05:30).
+  const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const [userSnap, godMarker] = await Promise.all([
+        tx.get(userRef),
+        tx.get(db.collection("god_accounts").doc(uid))
+      ]);
+      if (!userSnap.exists) throw new HttpsError("not-found", "Your academy account could not be found.");
+      const role = String(userSnap.get("role") || "").toUpperCase();
+      const isGod = role === "GOD" && godMarker.exists;
+      if (role !== "STUDENT" && !isGod) {
+        throw new HttpsError("permission-denied", "Only Students and verified God can warm a companion egg.");
+      }
+
+      const activeEggId = String(userSnap.get("activeHatchEggId") || "");
+      if (activeEggId) {
+        if (!/^egg_(common|uncommon|rare|epic|legendary)$/.test(activeEggId)) {
+          throw new HttpsError("failed-precondition", "The egg in your nest is not valid. Re-open it from your Vault.");
+        }
+        const total = Math.max(0, Number(userSnap.get("activeHatchTapCount") || 0));
+        const previousDay = String(userSnap.get("activeHatchTapDay") || "");
+        const previousDaily = Math.max(0, Number(userSnap.get("activeHatchDailyTapCount") || 0));
+        const boosters = Math.min(4, Math.max(0, Number(userSnap.get("activeHatchBoosters") || 0)));
+        const required = Math.max(60, 140 - boosters * 20);
+        if (total >= required) throw new HttpsError("failed-precondition", "Your egg is ready to hatch!");
+        const todayCount = previousDay === today ? previousDaily : 0;
+        if (todayCount >= 20 && !isGod) {
+          throw new HttpsError("resource-exhausted", "Daily tap limit reached (20 / 20 today). Come back tomorrow!");
+        }
+        const newTotal = total + 1;
+        const newDaily = todayCount + 1;
+        tx.update(userRef, {
+          activeHatchTapCount: newTotal,
+          activeHatchDailyTapCount: newDaily,
+          activeHatchTapDay: today,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        return {
+          message: `Nest tap ${newTotal} / ${required} recorded! (${newDaily} / 20 today)`,
+          tapCount: newTotal,
+          dailyTapCount: newDaily,
+          requiredTaps: required
+        };
+      }
+
+      const eggHatched = userSnap.get("eggHatched") === true;
+      const total = Math.max(0, Number(userSnap.get("eggTapCount") || 0));
+      const previousDay = String(userSnap.get("lastEggTapDay") || "");
+      const previousDaily = Math.max(0, Number(userSnap.get("dailyEggTapCount") || 0));
+      const days = Math.max(0, Number(userSnap.get("eggTapDays") || 0));
+      if (eggHatched) {
+        throw new HttpsError("failed-precondition", "Place a purchased egg in the nest from your Vault before tapping.");
+      }
+      if (total >= 140 && !isGod) {
+        throw new HttpsError("failed-precondition", "Your initial egg is ready to hatch!");
+      }
+      const todayCount = previousDay === today ? previousDaily : 0;
+      if (todayCount >= 20 && !isGod) {
+        throw new HttpsError("resource-exhausted", "Daily tap limit reached (20 / 20 today). Come back tomorrow!");
+      }
+      const newTotal = total + 1;
+      const newDaily = todayCount + 1;
+      const newDays = previousDay === today ? days : days + 1;
+      tx.update(userRef, {
+        eggTapCount: newTotal,
+        dailyEggTapCount: newDaily,
+        eggTapDays: newDays,
+        lastEggTapDay: today,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      return {
+        message: `Tap ${newTotal} / 140 recorded! (${newDaily} / 20 today)`,
+        tapCount: newTotal,
+        dailyTapCount: newDaily,
+        requiredTaps: 140
+      };
+    });
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error("recordEggTap failed", error);
+    throw new HttpsError("internal", "The egg could not be warmed. Your hatch progress has been preserved.");
+  }
+});
+
 exports.openRarityChest = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before opening a creature chest.");
   const uid = request.auth.uid;
