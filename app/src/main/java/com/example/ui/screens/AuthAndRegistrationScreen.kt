@@ -317,11 +317,9 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
-                    MessengerAnimalIllustration(
-                        MessengerAnimal.BABY_DRAGON,
-                        sizeDp = 154.dp,
-                        modifier = Modifier.align(Alignment.Center).padding(top = 22.dp)
-                    )
+                    Box(Modifier.align(Alignment.Center).padding(top = 22.dp)) {
+                        MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 154.dp)
+                    }
                     Column(
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                             .padding(start = 24.dp, end = 24.dp, bottom = 26.dp),
