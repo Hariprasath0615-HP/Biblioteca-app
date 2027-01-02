@@ -612,8 +612,10 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon rewards are available only to Students and God."))
 
         val uid = base.requireUserId()
-        if (room.status != "VICTORY") return Result.failure(IllegalStateException("Dungeon not yet cleared."))
-        if (uid in room.rewardClaimedUids) return Result.failure(IllegalStateException("Rewards already claimed for this expedition."))
+        val roomRef = db.collection("dungeon_rooms").document(room.id)
+        val userRef = db.collection("users").document(uid)
+        val profileRef = db.collection("academy_profiles").document(uid)
+        val petRef = myPet?.let { userRef.collection("pets").document(it.id) }
 
         val mult = when (room.difficulty) {
             "Heroic" -> 2L
@@ -623,46 +625,70 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         val goldGain = 20L * mult
         val silverGain = 65L * mult
         val xpGain = 45L * mult
+        // Keep the reward stable if Firestore retries the transaction callback.
         val gemReward = GemType.entries.random()
-        val newGems = user.gems.toMutableMap()
-        newGems[gemReward.name] = (newGems[gemReward.name] ?: 0L) + 1L
-        val newInv = user.inventory.toMutableMap()
-        newInv["potion_healing"] = (newInv["potion_healing"] ?: 0L) + 1L
 
         return try {
-            val batch = db.batch()
-            batch.update(
-                db.collection("dungeon_rooms").document(room.id),
-                mapOf(
-                    "rewardClaimedUids" to (room.rewardClaimedUids + uid),
+            db.runTransaction { tx ->
+                // Read every document before writing; all eligibility checks use fresh server state.
+                val roomSnap = tx.get(roomRef)
+                val accountSnap = tx.get(userRef)
+                val profileSnap = tx.get(profileRef)
+                val petSnap = petRef?.let { tx.get(it) }
+
+                if (!roomSnap.exists()) throw IllegalStateException("This expedition could not be found.")
+                if (!accountSnap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
+                if (roomSnap.getString("status") != "VICTORY") {
+                    throw IllegalStateException("Dungeon not yet cleared.")
+                }
+                val members = roomSnap.get("memberUids") as? List<*> ?: emptyList<Any>()
+                if (uid !in members.filterIsInstance<String>()) {
+                    throw SecurityException("Only expedition members can claim its treasure.")
+                }
+                val claimed = roomSnap.get("rewardClaimedUids") as? List<*> ?: emptyList<Any>()
+                val claimedUids = claimed.filterIsInstance<String>()
+                if (uid in claimedUids) {
+                    throw IllegalStateException("Rewards already claimed for this expedition.")
+                }
+
+                val gems = longMap(accountSnap, "gems")
+                val inventory = longMap(accountSnap, "inventory")
+                gems[gemReward.name] = (gems[gemReward.name] ?: 0L) + 1L
+                inventory["potion_healing"] = (inventory["potion_healing"] ?: 0L) + 1L
+
+                tx.update(roomRef, mapOf(
+                    "rewardClaimedUids" to (claimedUids + uid),
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            batch.update(
-                db.collection("users").document(uid),
-                mapOf(
+                ))
+                tx.update(userRef, mapOf(
                     "goldCoins" to FieldValue.increment(goldGain),
                     "silverCoins" to FieldValue.increment(silverGain),
                     "dungeonVictories" to FieldValue.increment(1L),
-                    "gems" to newGems,
-                    "inventory" to newInv,
+                    "gems" to gems,
+                    "inventory" to inventory,
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            batch.update(
-                db.collection("academy_profiles").document(uid),
-                mapOf(
-                    "dungeonVictories" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            if (myPet != null) {
-                batch.update(
-                    db.collection("users").document(uid).collection("pets").document(myPet.id),
-                    base.computeProgression(myPet, myPet.xp + xpGain, myPet.hp, max(10L, myPet.energy - 10L))
-                )
-            }
-            batch.commit().await()
+                ))
+                if (profileSnap.exists()) {
+                    tx.update(profileRef, mapOf(
+                        "dungeonVictories" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                }
+                if (petRef != null && petSnap != null && petSnap.exists()) {
+                    val freshPet = petSnap.toObject(OwnedPet::class.java)?.copy(id = petRef.id)
+                        ?: throw IllegalStateException("Your companion could not be loaded.")
+                    tx.update(
+                        petRef,
+                        base.computeProgression(
+                            freshPet,
+                            freshPet.xp + xpGain,
+                            freshPet.hp,
+                            max(10L, freshPet.energy - 10L)
+                        )
+                    )
+                }
+                true
+            }.await()
             Result.success("Loot claimed: +$goldGain Gold, +$silverGain Silver, 1x ${gemReward.label}, 1x Healing Potion & +$xpGain Pet XP!")
         } catch (e: CancellationException) {
             throw e
