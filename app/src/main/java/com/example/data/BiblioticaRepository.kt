@@ -219,8 +219,13 @@ class BiblioticaRepository(
                 val godInventory = (snap.get("inventory") as? Map<*, *>)
                     ?.mapNotNull { (key, _) -> (key as? String)?.let { it to Long.MAX_VALUE } }
                     ?.toMap()?.toMutableMap() ?: mutableMapOf()
-                listOf("food_normal", "food_premium", "potion_healing", "potion_energy", "potion_growth", "potion_power", "antidote_elixir", "mystery_box")
-                    .forEach { godInventory[it] = Long.MAX_VALUE }
+                listOf(
+                    "food_normal", "food_premium", "potion_healing", "potion_energy", "potion_growth",
+                    "potion_power", "potion_defence", "potion_dungeon", "antidote_elixir", "mystery_box",
+                    "egg_common", "egg_uncommon", "egg_rare", "egg_epic", "egg_legendary",
+                    "chest_common", "chest_uncommon", "chest_rare", "chest_epic", "chest_legendary",
+                    "hatching_booster"
+                ).forEach { godInventory[it] = Long.MAX_VALUE }
                 batch.update(
                     db.collection("users").document(u.uid),
                     mapOf(
@@ -269,6 +274,8 @@ class BiblioticaRepository(
                     batch.commit().await()
                 }
             cleanNonStudentGameAccounts()
+            // Keep new market catalogue entries available for existing verified God accounts too.
+            seedAcademyCatalogIfNeeded()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
