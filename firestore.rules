@@ -479,10 +479,16 @@ service cloud.firestore {
     }
 
     match /store_items/{itemId} {
-      allow get, list: if isGod() || (isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'STUDENT');
-      // Only the verified God owner may create, edit, enable, disable or delete store catalogue items.
-      allow create, update, delete: if isValidId(itemId) && isGod();
+      allow get, list: if isGod() || isStudentOwner(request.auth.uid);
+      allow create, delete: if isValidId(itemId) && isGod();
+      // Students may only decrement stock as part of a purchase; catalogue management stays God-only.
+      allow update: if isValidId(itemId) && (
+        isGod() ||
+        (isStudentOwner(request.auth.uid) &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+         incoming().stock is int && incoming().stock >= 0 &&
+         incoming().stock <= existing().stock)
+      );
     }
 
     match /app_config/{configId} {
@@ -498,14 +504,14 @@ service cloud.firestore {
 
     // --- SPARRING ARENA & COOPERATIVE DUNGEONS ---
     match /sparring_matches/{matchId} {
-      allow get, list: if isSignedIn() && (request.auth.uid in existing().memberUids || isGod());
-      allow create: if isValidId(matchId) && isSignedIn() && isValidSparringMatch(incoming()) &&
+      allow get, list: if isGod() || (isStudentOwner(request.auth.uid) && request.auth.uid in existing().memberUids);
+      allow create: if isValidId(matchId) && isStudentOwner(request.auth.uid) && isValidSparringMatch(incoming()) &&
                        incoming().challengerUid == request.auth.uid &&
                        request.auth.uid in incoming().memberUids &&
                        incoming().status == 'INVITED';
       allow update: if isValidId(matchId) && isValidSparringMatch(incoming()) && (
         isGod() ||
-        (isSignedIn() &&
+        (isStudentOwner(request.auth.uid) &&
          request.auth.uid in existing().memberUids &&
          existing().status in ['INVITED', 'ACTIVE'] &&
          incoming().challengerUid == existing().challengerUid &&
@@ -516,14 +522,14 @@ service cloud.firestore {
     }
 
     match /dungeon_rooms/{roomId} {
-      allow get, list: if isSignedIn();
-      allow create: if isValidId(roomId) && isSignedIn() && isValidDungeonRoom(incoming()) &&
+      allow get, list: if isGod() || isStudentOwner(request.auth.uid);
+      allow create: if isValidId(roomId) && isStudentOwner(request.auth.uid) && isValidDungeonRoom(incoming()) &&
                        incoming().hostUid == request.auth.uid &&
                        request.auth.uid in incoming().memberUids &&
                        incoming().status == 'WAITING';
       allow update: if isValidId(roomId) && isValidDungeonRoom(incoming()) && (
         isGod() ||
-        (isSignedIn() &&
+        (isStudentOwner(request.auth.uid) &&
          incoming().hostUid == existing().hostUid &&
          incoming().createdAt == existing().createdAt &&
          (
