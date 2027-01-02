@@ -213,90 +213,41 @@ test("Admin cannot view God audit logs, assign God role, or create God gifts", a
   );
 });
 
-test("Normal users can create only starter_pet and cannot forge extra pets without a valid God gift", async () => {
+test("Students cannot forge hatch results; only God gifts may be claimed from clients", async () => {
   await seedRoles();
   const aliceDb = testEnv.authenticatedContext(STUDENT_UID, { email: "alice@college.edu", email_verified: true }).firestore();
   const godDb = testEnv.authenticatedContext(GOD_UID, { email: "hariprasath0615@gmail.com", email_verified: true }).firestore();
   const now = new Date(Date.now() - 2000);
+  const forgedPet = {
+    userId: STUDENT_UID, creatureId: 1, speciesName: "Puffalo", nickname: "Pip",
+    rarity: "COMMON", stage: "BABY", stars: 1, hp: 100, power: 12,
+    defence: 10, xp: 0, activeCompanion: true, createdAt: now, updatedAt: now
+  };
 
-  // Create starter_pet once
-  await assertSucceeds(
-    aliceDb.collection("users").doc(STUDENT_UID).collection("pets").doc("starter_pet").set({
-      userId: STUDENT_UID,
-      creatureId: 1,
-      speciesName: "Lumipuff",
-      nickname: "Pip",
-      rarity: "COMMON",
-      stage: "BABY",
-      stars: 1,
-      hp: 100,
-      power: 12,
-      defence: 10,
-      xp: 0,
-      activeCompanion: true,
-      createdAt: now,
-      updatedAt: now,
-    })
-  );
-
-  // Cannot create a second pet directly
+  // Starter and purchased egg hatches are created by trusted Cloud Functions (Admin SDK).
   await assertFails(
-    aliceDb.collection("users").doc(STUDENT_UID).collection("pets").doc("second_pet").set({
-      userId: STUDENT_UID,
-      creatureId: 999,
-      speciesName: "Astral Dragon",
-      nickname: "Forged",
-      rarity: "LEGENDARY",
-      stage: "ADULT",
-      stars: 5,
-      hp: 100,
-      power: 500,
-      defence: 400,
-      xp: 9999,
-      activeCompanion: false,
-      giftOrigin: "GOD",
-      giftId: "fake_gift",
-      createdAt: now,
-      updatedAt: now,
+    aliceDb.collection("users").doc(STUDENT_UID).collection("pets").doc("starter_pet").set(forgedPet)
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(STUDENT_UID).collection("pets").doc("forged_pet").set({
+      ...forgedPet, creatureId: 999, rarity: "LEGENDARY", giftOrigin: "GOD", giftId: "fake_gift"
     })
   );
 
-  // God sends real gift, then Alice can claim it once
   await assertSucceeds(
     godDb.collection("god_gifts").doc("gift_real_1").set({
-      recipientUserId: STUDENT_UID,
-      recipientAppUid: "BIB-100201",
-      giftType: "PET",
-      itemName: "Astral Dragon",
-      rarity: "LEGENDARY",
-      quantity: 1,
-      petCreatureId: 999,
-      petStage: "ADULT",
-      petStars: 5,
-      status: "PENDING",
-      createdAt: now,
-      updatedAt: now,
+      recipientUserId: STUDENT_UID, recipientAppUid: "BIB-100201",
+      giftType: "PET", itemName: "Gift Companion", rarity: "LEGENDARY",
+      quantity: 1, petCreatureId: 999, petStage: "ADULT", petStars: 5,
+      status: "PENDING", createdAt: now, updatedAt: now
     })
   );
-
   await assertSucceeds(
     aliceDb.collection("users").doc(STUDENT_UID).collection("pets").doc("gift_real_1").set({
-      userId: STUDENT_UID,
-      creatureId: 999,
-      speciesName: "Astral Dragon",
-      nickname: "Astral Dragon",
-      rarity: "LEGENDARY",
-      stage: "ADULT",
-      stars: 5,
-      hp: 100,
-      power: 240,
-      defence: 190,
-      xp: 5000,
-      activeCompanion: false,
-      giftOrigin: "GOD",
-      giftId: "gift_real_1",
-      createdAt: now,
-      updatedAt: now,
+      ...forgedPet, creatureId: 999, speciesName: "Gift Companion",
+      nickname: "Gift Companion", rarity: "LEGENDARY", stage: "ADULT",
+      stars: 5, power: 240, defence: 190, xp: 5000,
+      activeCompanion: false, giftOrigin: "GOD", giftId: "gift_real_1"
     })
   );
 });
