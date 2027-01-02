@@ -30,8 +30,7 @@ import com.example.ui.theme.Parchment
 fun CreatureAlbumScreen(
     ownedPets: List<OwnedPet>,
     favourites: Set<Int>,
-    onToggleFavourite: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    onToggleFavourite: (Int) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -51,7 +50,8 @@ fun CreatureAlbumScreen(
 private fun CreatureSpeciesCatalogue(
     ownedPets: List<OwnedPet>,
     favourites: Set<Int>,
-    onToggleFavourite: (Int) -> Unit
+    onToggleFavourite: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<CreatureCategory?>(null) }
