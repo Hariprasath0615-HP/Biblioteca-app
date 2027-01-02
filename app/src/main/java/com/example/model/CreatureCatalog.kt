@@ -145,7 +145,125 @@ object CreatureCatalog {
         return matched
     }
 
+    // The final twenty legacy IDs are reserved for individually authored mythic species.
+    // Their IDs remain stable so existing pet ownership and saved references are not remapped.
     private fun generateSpecies(id: Int): CreatureSpecies {
+        val procedural = generateProceduralSpecies(id)
+        val design = mythicDesigns[id] ?: return procedural
+        return procedural.copy(
+            name = design.name,
+            teenName = design.teenName,
+            adultName = design.adultName,
+            category = design.category,
+            rarity = PetRarity.LEGENDARY,
+            description = design.lore,
+            signatureAbility = design.ability,
+            bodySilhouette = design.body,
+            earHornType = design.crest,
+            wingType = design.wings,
+            tailType = design.tail,
+            eyeStyle = design.eyes,
+            markingPattern = design.markings,
+            primaryColor = design.primary,
+            secondaryColor = design.secondary,
+            accentColor = design.accent,
+            basePower = 42 + (id % 9),
+            baseDefence = 38 + (id % 7)
+        )
+    }
+
+    private data class MythicDesign(
+        val name: String, val teenName: String, val adultName: String,
+        val category: CreatureCategory, val lore: String, val ability: String,
+        val body: BodySilhouette, val crest: EarHornType, val wings: WingType,
+        val tail: TailType, val eyes: EyeStyle, val markings: MarkingPattern,
+        val primary: Color, val secondary: Color, val accent: Color
+    )
+
+    private val mythicDesigns = mapOf(
+        1031 to MythicDesign("Yazhi Cub", "Temple Guardian Yazhi", "Raj Yazhi", CreatureCategory.MYTHICAL,
+            "A beloved guardian inspired by South Indian temple sculpture, with a lion's body, expressive face and ornate mane.", "Temple Roar",
+            BodySilhouette.LITHE_FELINE, EarHornType.HORNS_CURVED, WingType.NONE, TailType.DRAGON_SPADE, EyeStyle.FIERCE_SLANT, MarkingPattern.CHEEK_BLUSH_RUNES,
+            Color(0xFFE6A64B), Color(0xFFFFE6A6), Color(0xFF8B3F2F)),
+        1032 to MythicDesign("Garuda Chick", "Skyfire Garuda", "Suparna Garuda", CreatureCategory.BIRDS,
+            "A noble celestial eagle guardian with a hooked beak, feathered crest and powerful wings.", "Solar Talon",
+            BodySilhouette.AVIAN_OVAL, EarHornType.FEATHER_PLUME, WingType.FEATHERED, TailType.FLUFFY_PLUME, EyeStyle.STAR_PUPIL, MarkingPattern.CRYSTAL_RUNES,
+            Color(0xFFE3A34A), Color(0xFFFFE8B7), Color(0xFF8C4A25)),
+        1033 to MythicDesign("Airavata Calf", "Cloud-Riding Airavata", "Airavata of the Eight Skies", CreatureCategory.MYTHICAL,
+            "A gentle celestial elephant with cloud-soft ears, a curled trunk and pearl-like tusks.", "Monsoon Blessing",
+            BodySilhouette.SHELL_BEAST, EarHornType.FLUFFY_EARS, WingType.WISPY_ETHEREAL, TailType.LANTERN_ORB, EyeStyle.GENTLE_OVAL, MarkingPattern.STAR_SPOTS,
+            Color(0xFFD8E8F7), Color(0xFFF8FBFF), Color(0xFF7C9BCB)),
+        1034 to MythicDesign("Makara Hatchling", "Tidecrest Makara", "Ocean Crown Makara", CreatureCategory.AQUATIC,
+            "A river guardian blending aquatic dragon, crocodilian and fish features with a sweeping finned tail.", "Abyssal Current",
+            BodySilhouette.SERPENT_COIL, EarHornType.FIN_CREST, WingType.NONE, TailType.MERMAID_FIN, EyeStyle.GLOW_MYSTIC, MarkingPattern.CRYSTAL_RUNES,
+            Color(0xFF3BAFC2), Color(0xFFB9F2EA), Color(0xFF245A91)),
+        1035 to MythicDesign("Sharabha Cub", "Stormclaw Sharabha", "Eight-Limbed Sharabha", CreatureCategory.MYTHICAL,
+            "A legendary temple guardian with a leonine torso, extra limbs, feathered details and a proud crest.", "Eightfold Pounce",
+            BodySilhouette.LITHE_FELINE, EarHornType.FEATHER_PLUME, WingType.FEATHERED, TailType.DRAGON_SPADE, EyeStyle.FIERCE_SLANT, MarkingPattern.STRIPES,
+            Color(0xFF9B78C9), Color(0xFFE8D9FF), Color(0xFFFFC45C)),
+        1036 to MythicDesign("Naga Pearlscale", "Mooncoil Naga", "Ananta Naga", CreatureCategory.MYTHICAL,
+            "A wise serpent spirit with a hooded cobra crest, jewel-like scales and a floating pearl.", "Serpent Aegis",
+            BodySilhouette.SERPENT_COIL, EarHornType.FIN_CREST, WingType.NONE, TailType.LANTERN_ORB, EyeStyle.GLOW_MYSTIC, MarkingPattern.CRYSTAL_RUNES,
+            Color(0xFF4D9C78), Color(0xFFC7F0C9), Color(0xFFE4B95B)),
+        1037 to MythicDesign("Gandaberunda Twinflame", "Twin-Sun Gandaberunda", "Gandaberunda Sovereign", CreatureCategory.BIRDS,
+            "A rare two-headed celestial bird, each head with its own expression and sweeping plumage.", "Twin Horizon",
+            BodySilhouette.AVIAN_OVAL, EarHornType.FEATHER_PLUME, WingType.FEATHERED, TailType.FLUFFY_PLUME, EyeStyle.STAR_PUPIL, MarkingPattern.STAR_SPOTS,
+            Color(0xFFB94D55), Color(0xFFFFD18B), Color(0xFF593C8E)),
+        1038 to MythicDesign("Phoenix Emberling", "Dawnfire Phoenix", "Immortal Phoenix", CreatureCategory.BIRDS,
+            "A reborn firebird with layered flame-feathers, a fan tail and a warm, hopeful personality.", "Rebirth Flare",
+            BodySilhouette.AVIAN_OVAL, EarHornType.FEATHER_PLUME, WingType.FEATHERED, TailType.FLUFFY_PLUME, EyeStyle.SPARKLE_ROUND, MarkingPattern.CHEEK_BLUSH_RUNES,
+            Color(0xFFE85D35), Color(0xFFFFD36A), Color(0xFF9B3C85)),
+        1039 to MythicDesign("Qilin Foal", "Jade Qilin", "Celestial Qilin", CreatureCategory.MYTHICAL,
+            "A gentle hoofed guardian with a scaled body, single branching horn and flowing cloud mane.", "Jade Blessing",
+            BodySilhouette.LITHE_FELINE, EarHornType.ANTLERS, WingType.WISPY_ETHEREAL, TailType.LEAF_VINE, EyeStyle.GENTLE_OVAL, MarkingPattern.CRYSTAL_RUNES,
+            Color(0xFF63B99A), Color(0xFFD9F5C4), Color(0xFFE7B95A)),
+        1040 to MythicDesign("Fenghuang Chick", "Prism Fenghuang", "Fenghuang Empress", CreatureCategory.BIRDS,
+            "A graceful auspicious bird with long ribbon-like tail feathers and a crown-shaped crest.", "Five Virtues",
+            BodySilhouette.AVIAN_OVAL, EarHornType.HALO_CROWN, WingType.FEATHERED, TailType.FLUFFY_PLUME, EyeStyle.STAR_PUPIL, MarkingPattern.STAR_SPOTS,
+            Color(0xFFDA6A9B), Color(0xFFFFE6A5), Color(0xFF4F9EAA)),
+        1041 to MythicDesign("Kitsune Kit", "Moonveil Kitsune", "Nine-Tailed Kitsune", CreatureCategory.FOXES_RABBITS,
+            "A clever fox spirit whose nine tails move independently and glow with foxfire.", "Ninefold Mirage",
+            BodySilhouette.LITHE_FELINE, EarHornType.POINTED_FOX, WingType.NONE, TailType.FOX_MULTI, EyeStyle.STAR_PUPIL, MarkingPattern.STAR_SPOTS,
+            Color(0xFFF0E7FF), Color(0xFFFFC7D8), Color(0xFF8D65D7)),
+        1042 to MythicDesign("Bai Ze Cub", "Runehorn Bai Ze", "Bai Ze Sage", CreatureCategory.MYTHICAL,
+            "A wise guardian beast covered in luminous markings and known for its knowledge of spirits.", "Bestiary Insight",
+            BodySilhouette.SHELL_BEAST, EarHornType.ANTLERS, WingType.NONE, TailType.FLUFFY_PLUME, EyeStyle.GLOW_MYSTIC, MarkingPattern.CRYSTAL_RUNES,
+            Color(0xFFE9E3D5), Color(0xFFFFFFFF), Color(0xFF657BAA)),
+        1043 to MythicDesign("Fenrir Pup", "Frostfang Fenrir", "Worldbreaker Fenrir", CreatureCategory.CATS_DOGS,
+            "A mighty wolf spirit with oversized paws, a thick winter ruff and a protective heart.", "Ragnarok Howl",
+            BodySilhouette.LITHE_FELINE, EarHornType.FLUFFY_EARS, WingType.NONE, TailType.FLUFFY_PLUME, EyeStyle.FIERCE_SLANT, MarkingPattern.STRIPES,
+            Color(0xFF7188B8), Color(0xFFE7F0FF), Color(0xFF4B4A78)),
+        1044 to MythicDesign("Sleipnir Foal", "Eightwind Sleipnir", "Sleipnir of the Bifrost", CreatureCategory.MYTHICAL,
+            "A swift eight-legged sky horse with a flowing mane and luminous hoofprints.", "Bifrost Gallop",
+            BodySilhouette.LITHE_FELINE, EarHornType.FEATHER_PLUME, WingType.WISPY_ETHEREAL, TailType.FLUFFY_PLUME, EyeStyle.GENTLE_OVAL, MarkingPattern.STAR_SPOTS,
+            Color(0xFFB9C7E8), Color(0xFFF8F4FF), Color(0xFF8A69C5)),
+        1045 to MythicDesign("Cerberus Pup", "Emberguard Cerberus", "Threefold Gatekeeper", CreatureCategory.MYTHICAL,
+            "A friendly three-headed guardian hound; each head has a distinct mood and personality.", "Triple Guard",
+            BodySilhouette.LITHE_FELINE, EarHornType.HORNS_CURVED, WingType.NONE, TailType.DRAGON_SPADE, EyeStyle.BUTTON_CUTE, MarkingPattern.STRIPES,
+            Color(0xFF493B68), Color(0xFF9D78B8), Color(0xFFFFA45E)),
+        1046 to MythicDesign("Ammit Cub", "Duneheart Ammit", "Ammit Devourer of Shadows", CreatureCategory.MYTHICAL,
+            "A distinctive riverbank guardian combining crocodilian scales, a powerful feline body and rounded hippo-like features.", "Judgement Chomp",
+            BodySilhouette.SHELL_BEAST, EarHornType.FIN_CREST, WingType.NONE, TailType.DRAGON_SPADE, EyeStyle.GLOW_MYSTIC, MarkingPattern.STRIPES,
+            Color(0xFF7C9362), Color(0xFFD6C18D), Color(0xFF594638)),
+        1047 to MythicDesign("Simurgh Chick", "Cloudplume Simurgh", "Simurgh of a Thousand Tales", CreatureCategory.BIRDS,
+            "An ancient benevolent bird with a long iridescent tail and healing feathers.", "Storyweaver Wind",
+            BodySilhouette.AVIAN_OVAL, EarHornType.FEATHER_PLUME, WingType.FEATHERED, TailType.FLUFFY_PLUME, EyeStyle.GENTLE_OVAL, MarkingPattern.CRYSTAL_RUNES,
+            Color(0xFF4B9E9A), Color(0xFFFFD7A0), Color(0xFF8D6BC1)),
+        1048 to MythicDesign("Kelpie Foal", "Mistwater Kelpie", "Moonlit Kelpie", CreatureCategory.AQUATIC,
+            "A playful water horse with a flowing mane of droplets and a mane that ripples like a stream.", "Undertow Dash",
+            BodySilhouette.SERPENT_COIL, EarHornType.FLUFFY_EARS, WingType.NONE, TailType.MERMAID_FIN, EyeStyle.SPARKLE_ROUND, MarkingPattern.BELLY_PATCH,
+            Color(0xFF438EAA), Color(0xFFB8E8E9), Color(0xFF4265A8)),
+        1049 to MythicDesign("Baku Dreamling", "Cloudsleep Baku", "Baku Dream Eater", CreatureCategory.MYTHICAL,
+            "A gentle dream-eating chimera with a soft tapir-like muzzle, rounded ears and a sleepy smile.", "Nightmare Nibble",
+            BodySilhouette.ROUND_BLOB, EarHornType.FLUFFY_EARS, WingType.NONE, TailType.LANTERN_ORB, EyeStyle.BUTTON_CUTE, MarkingPattern.STAR_SPOTS,
+            Color(0xFFB49BD8), Color(0xFFF0E7FF), Color(0xFF6B8FC4)),
+        1050 to MythicDesign("Roc Chick", "Stormwing Roc", "Roc of the Seven Winds", CreatureCategory.BIRDS,
+            "A colossal legendary bird reimagined as a curious, oversized fledgling with broad wings.", "Tempest Lift",
+            BodySilhouette.AVIAN_OVAL, EarHornType.FEATHER_PLUME, WingType.FEATHERED, TailType.FLUFFY_PLUME, EyeStyle.SPARKLE_ROUND, MarkingPattern.STRIPES,
+            Color(0xFF9A704E), Color(0xFFF1D7A8), Color(0xFF5A6F9D))
+    )
+
+    private fun generateProceduralSpecies(id: Int): CreatureSpecies {
         // Deterministic permutation so rarities & categories interleave naturally across IDs
         val idx = id - 1
         val rarityIdx = ((idx * 37 + 13) % TOTAL_CREATURES)
