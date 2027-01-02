@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -132,9 +133,9 @@ fun PetSanctuaryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(290.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .border(1.6.dp, MutedGold.copy(alpha = 0.72f), RoundedCornerShape(26.dp))
+                    .height(320.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .border(1.8.dp, MutedGold.copy(alpha = 0.82f), RoundedCornerShape(28.dp))
             ) {
                 Image(
                     painter = painterResource(R.drawable.img_sanctuary_meadow),
@@ -145,8 +146,31 @@ fun PetSanctuaryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.12f))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x220B1020),
+                                    Color(0x110B1020),
+                                    Color(0x660B1020)
+                                )
+                            )
+                        )
                 )
+
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xD9211A3A),
+                    border = BorderStroke(1.dp, Color(0xFFB9F3D0).copy(alpha = 0.72f))
+                ) {
+                    Text(
+                        "✦  LIVING HABITAT",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFD5FFE1),
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
 
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
