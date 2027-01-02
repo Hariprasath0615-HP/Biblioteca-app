@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -133,6 +134,7 @@ fun PetSanctuaryScreen(
                     .fillMaxWidth()
                     .height(290.dp)
                     .clip(RoundedCornerShape(26.dp))
+                    .border(1.6.dp, MutedGold.copy(alpha = 0.72f), RoundedCornerShape(26.dp))
             ) {
                 Image(
                     painter = painterResource(R.drawable.img_sanctuary_meadow),
@@ -145,6 +147,21 @@ fun PetSanctuaryScreen(
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = 0.12f))
                 )
+
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xD9211A3A),
+                    border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.72f))
+                ) {
+                    Text(
+                        if (isIncubating) "NEST • INCUBATION" else "SANCTUARY • COMPANION GROVE",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
 
                 if (isIncubating || activePet == null) {
                     Column(
