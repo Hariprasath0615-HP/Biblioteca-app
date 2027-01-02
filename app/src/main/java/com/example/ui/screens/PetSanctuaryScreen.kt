@@ -43,6 +43,14 @@ fun PetSanctuaryScreen(
     onRenamePet: (OwnedPet, String) -> Unit,
     onUseConsumable: (OwnedPet, String) -> Unit
 ) {
+    if (!isVerifiedGod && user.roleEnum() != UserRole.STUDENT) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.height(12.dp))
+            Text("Pet ownership is reserved for Students and God.", style = MaterialTheme.typography.titleMedium)
+        }
+        return
+    }
     val activePet = pets.firstOrNull { it.activeCompanion } ?: pets.firstOrNull()
     var reaction by remember { mutableStateOf(PetReaction.IDLE) }
     var showRenameDialog by remember { mutableStateOf(false) }
