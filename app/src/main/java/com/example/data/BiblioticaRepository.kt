@@ -754,85 +754,135 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
         }
     }
 
-    suspend fun hatchInitialEgg(user: UserAccount, speciesId: Int, nickname: String, overrideReady: Boolean = false): Result<OwnedPet> {
-        val uid = requireUserId()
-        if (user.eggHatched) return Result.failure(IllegalStateException("Normal users can hatch only their initial egg."))
-        val tapReady = user.eggTapCount >= 140L
-        if (!overrideReady && !tapReady) {
-            return Result.failure(IllegalStateException("Your egg needs 140 taps (max 20 taps per day) before it can hatch."))
-        }
-        val species = CreatureCatalog.getById(speciesId)
-        val cleanNick = nickname.trim().take(40).ifBlank { species.name }
-        val petRef = db.collection("users").document(uid).collection("pets").document("starter_pet")
-        return try {
-            val petMap = mapOf(
-                "userId" to uid,
-                "creatureId" to species.id.toLong(),
-                "speciesName" to species.name,
-                "nickname" to cleanNick,
-                "category" to species.category.name,
-                "rarity" to species.rarity.name,
-                "stage" to PetStage.BABY.name,
-                "stars" to 1L,
-                "hp" to 100L,
-                "energy" to 100L,
-                "power" to species.basePower.toLong(),
-                "defence" to species.baseDefence.toLong(),
-                "xp" to 0L,
-                "activeCompanion" to true,
-                "giftOrigin" to "",
-                "namingAllowed" to true,
-                "abilityName" to species.signatureAbility,
-                "lastHpCalcAt" to FieldValue.serverTimestamp(),
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            val batch = db.batch()
-            batch.set(petRef, petMap)
-            batch.update(
-                db.collection("users").document(uid),
-                mapOf("eggHatched" to true, "updatedAt" to FieldValue.serverTimestamp())
-            )
-            batch.update(
-                db.collection("academy_profiles").document(uid),
+    
+suspend fun hatchInitialEgg(
+    user: UserAccount,
+    speciesId: Int,
+    nickname: String,
+    overrideReady: Boolean = false
+): Result<OwnedPet> {
+    val uid = requireUserId()
+    val species = CreatureCatalog.getById(speciesId)
+    val cleanNick = nickname.trim().take(40).ifBlank { species.name }
+
+    val userRef = db.collection("users").document(uid)
+    val petRef = userRef.collection("pets").document("starter_pet")
+    val academyRef = db.collection("academy_profiles").document(uid)
+
+    val petMap = mapOf(
+        "userId" to uid,
+        "creatureId" to species.id.toLong(),
+        "speciesName" to species.name,
+        "nickname" to cleanNick,
+        "category" to species.category.name,
+        "rarity" to species.rarity.name,
+        "stage" to PetStage.BABY.name,
+        "stars" to 1L,
+        "hp" to 100L,
+        "energy" to 100L,
+        "power" to species.basePower.toLong(),
+        "defence" to species.baseDefence.toLong(),
+        "xp" to 0L,
+        "activeCompanion" to true,
+        "giftOrigin" to "",
+        "namingAllowed" to true,
+        "abilityName" to species.signatureAbility,
+        "lastHpCalcAt" to FieldValue.serverTimestamp(),
+        "createdAt" to FieldValue.serverTimestamp(),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+
+    val academyUpdates = mapOf(
+        "activePetName" to cleanNick,
+        "activeCreatureId" to species.id.toLong(),
+        "activePetStage" to PetStage.BABY.name,
+        "activePetStars" to 1L,
+        "activePetPower" to species.basePower.toLong(),
+        "activePetDefence" to species.baseDefence.toLong(),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+
+    return try {
+        db.runTransaction { transaction ->
+
+            // Read all documents before making any writes.
+            val userSnapshot = transaction.get(userRef)
+            val petSnapshot = transaction.get(petRef)
+            val academySnapshot = transaction.get(academyRef)
+
+            if (!userSnapshot.exists()) {
+                throw IllegalStateException("User account not found.")
+            }
+
+            val alreadyHatched =
+                userSnapshot.getBoolean("eggHatched") ?: false
+
+            val latestTapCount =
+                userSnapshot.getLong("eggTapCount") ?: 0L
+
+            if (alreadyHatched || petSnapshot.exists()) {
+                throw IllegalStateException(
+                    "Your initial egg has already been hatched!"
+                )
+            }
+
+            if (!overrideReady && latestTapCount < 140L) {
+                throw IllegalStateException(
+                    "Your egg needs 140 taps before it can hatch."
+                )
+            }
+
+            // Create the starter pet.
+            transaction.set(petRef, petMap)
+
+            // Mark the egg as hatched.
+            transaction.update(
+                userRef,
                 mapOf(
-                    "activePetName" to cleanNick,
-                    "activeCreatureId" to species.id.toLong(),
-                    "activePetStage" to PetStage.BABY.name,
-                    "activePetStars" to 1L,
-                    "activePetPower" to species.basePower.toLong(),
-                    "activePetDefence" to species.baseDefence.toLong(),
+                    "eggHatched" to true,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
-            batch.commit().await()
-            Result.success(
-                OwnedPet(
-                    id = "starter_pet",
-                    userId = uid,
-                    creatureId = species.id.toLong(),
-                    speciesName = species.name,
-                    nickname = cleanNick,
-                    category = species.category.name,
-                    rarity = species.rarity.name,
-                    stage = PetStage.BABY.name,
-                    stars = 1L,
-                    hp = 100L,
-                    energy = 100L,
-                    power = species.basePower.toLong(),
-                    defence = species.baseDefence.toLong(),
-                    xp = 0L,
-                    activeCompanion = true,
-                    abilityName = species.signatureAbility
-                )
+
+            // Update the academy profile.
+            if (academySnapshot.exists()) {
+                transaction.update(academyRef, academyUpdates)
+            } else {
+                transaction.set(academyRef, academyUpdates)
+            }
+
+            true
+        }.await()
+
+        Result.success(
+            OwnedPet(
+                id = "starter_pet",
+                userId = uid,
+                creatureId = species.id.toLong(),
+                speciesName = species.name,
+                nickname = cleanNick,
+                category = species.category.name,
+                rarity = species.rarity.name,
+                stage = PetStage.BABY.name,
+                stars = 1L,
+                hp = 100L,
+                energy = 100L,
+                power = species.basePower.toLong(),
+                defence = species.baseDefence.toLong(),
+                xp = 0L,
+                activeCompanion = true,
+                abilityName = species.signatureAbility
             )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, petRef.path)
-            Result.failure(e)
-        }
+        )
+
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, petRef.path)
+        Result.failure(e)
     }
+}
+
 
     suspend fun switchActivePet(allPets: List<OwnedPet>, targetPet: OwnedPet): Result<Unit> {
         val uid = requireUserId()
