@@ -36,7 +36,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 val snap = tx.get(userRef)
                 if (!snap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
                 val lastClaim = snap.getString("lastDailyClaimDay").orEmpty()
-                if (lastClaim == today) throw IllegalStateException("Daily blessing already claimed today! Return tomorrow.")
+                val godSession = base.isVerifiedGodSession()
+                if (lastClaim == today && !godSession) throw IllegalStateException("Daily blessing already claimed today! Return tomorrow.")
                 val previousStreak = snap.getLong("dailyStreak") ?: 0L
                 val newStreak = if (lastClaim.isBlank()) 1L else {
                     // ISO yyyy-MM-dd dates: a non-consecutive claim restarts the streak.
@@ -51,13 +52,20 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 val item = if (newStreak % 3L == 0L) "mystery_box" else "food_normal"
                 gems[gem.name] = (gems[gem.name] ?: 0L) + 1L
                 inventory[item] = (inventory[item] ?: 0L) + 1L
-                tx.update(userRef, mapOf(
+                if (godSession) {
+                    GemType.entries.forEach { gems[it.name] = Long.MAX_VALUE }
+                    listOf("food_normal", "food_premium", "potion_healing", "potion_energy", "potion_growth", "potion_power", "antidote_elixir", "mystery_box").forEach { inventory[it] = Long.MAX_VALUE }
+                }
+                val rewardUpdate = mutableMapOf<String, Any>(
                     "dailyStreak" to newStreak, "lastDailyClaimDay" to today,
-                    "goldCoins" to FieldValue.increment(gold),
-                    "silverCoins" to FieldValue.increment(silver),
                     "gems" to gems, "inventory" to inventory,
                     "updatedAt" to FieldValue.serverTimestamp()
-                ))
+                )
+                if (!godSession) {
+                    rewardUpdate["goldCoins"] = FieldValue.increment(gold)
+                    rewardUpdate["silverCoins"] = FieldValue.increment(silver)
+                }
+                tx.update(userRef, rewardUpdate)
                 "Day $newStreak Streak! +$gold Gold, +$silver Silver, +1 ${gem.label}, " +
                     if (item == "mystery_box") "1x Enchanted Mystery Chest" else "1x Starberry Pet Biscuits"
             }.await()
@@ -78,17 +86,18 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         if (item.id.isBlank() || item.goldCost < 0L || item.silverCost < 0L || item.gemCost < 0L) {
             return Result.failure(IllegalArgumentException("Store item details are invalid."))
         }
-        if (!item.enabled || item.stock <= 0L) {
+        val godSession = base.isVerifiedGodSession()
+        if (!godSession && (!item.enabled || item.stock <= 0L)) {
             return Result.failure(IllegalStateException("${item.name} is currently out of stock."))
         }
-        if (user.goldCoins < item.goldCost) {
+        if (!godSession && user.goldCoins < item.goldCost) {
             return Result.failure(IllegalStateException("Need ${item.goldCost} Gold Coins."))
         }
-        if (user.silverCoins < item.silverCost) {
+        if (!godSession && user.silverCoins < item.silverCost) {
             return Result.failure(IllegalStateException("Need ${item.silverCost} Silver Coins."))
         }
         val newGems = user.gems.toMutableMap()
-        if (item.gemCost > 0L && item.gemType.isNotBlank()) {
+        if (!godSession && item.gemCost > 0L && item.gemType.isNotBlank()) {
             val haveGem = newGems[item.gemType] ?: 0L
             if (haveGem < item.gemCost) {
                 val gName = GemType.fromRaw(item.gemType)?.label ?: item.gemType
@@ -100,18 +109,23 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
         val newInv = user.inventory.toMutableMap()
         if (item.effectType != "FRAME") {
-            newInv[item.id] = (newInv[item.id] ?: 0L) + 1L
+            newInv[item.id] = if (godSession) Long.MAX_VALUE else (newInv[item.id] ?: 0L) + 1L
         }
 
         return try {
             val batch = db.batch()
             val userUpdates = mutableMapOf<String, Any>(
-                "goldCoins" to (user.goldCoins - item.goldCost),
-                "silverCoins" to (user.silverCoins - item.silverCost),
-                "gems" to newGems,
+                "gems" to if (godSession) GemType.entries.associate { it.name to Long.MAX_VALUE } else newGems,
                 "inventory" to newInv,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (!godSession) {
+                userUpdates["goldCoins"] = user.goldCoins - item.goldCost
+                userUpdates["silverCoins"] = user.silverCoins - item.silverCost
+            } else {
+                userUpdates["goldCoins"] = Long.MAX_VALUE
+                userUpdates["silverCoins"] = Long.MAX_VALUE
+            }
             if (item.effectType == "FRAME") {
                 userUpdates["avatarFrame"] = item.id
             }
@@ -124,7 +138,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
             }
             // Only decrement stock in Firestore if doc exists
             val storeDoc = db.collection("store_items").document(item.id).get().await()
-            if (storeDoc.exists()) {
+            if (storeDoc.exists() && !godSession) {
                 batch.update(
                     db.collection("store_items").document(item.id),
                     mapOf("stock" to max(0L, item.stock - 1L), "updatedAt" to FieldValue.serverTimestamp())
@@ -214,7 +228,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         }
         val today = base.todayIso()
         val todayCount = if (user.lastSparDay == today) user.dailySparCount else 0L
-        if (todayCount >= dailyLimit) {
+        if (!base.isVerifiedGodSession() && todayCount >= dailyLimit) {
             return Result.failure(IllegalStateException("Daily sparring limit reached ($dailyLimit / $dailyLimit). Rest until tomorrow!"))
         }
         val matchRef = db.collection("sparring_matches").document()
