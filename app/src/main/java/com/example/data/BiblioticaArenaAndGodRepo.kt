@@ -292,7 +292,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
         val isChallenger = true
-        val atkPwr = if (isChallenger) match.challengerPower else match.opponentPowerc
+        val atkPwr = if (isChallenger) match.challengerPower else match.opponentPower
         val targetDef = if (isChallenger) match.opponentDefence else match.challengerDefence
         val rawDmg = max(12L, (atkPwr * (if (specialAbility) 2L else 1L)) - (targetDef / 2L) + Random.nextLong(4L, 12L))
 
