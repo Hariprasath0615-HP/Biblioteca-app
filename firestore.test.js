@@ -445,7 +445,7 @@ test("All non-God users register strictly as PENDING STUDENT; God, Admins, and L
     })
   );
 
-  // Librarian CAN promote a student to STAFF and update /librarians
+  // Librarian can verify a student as STAFF, but cannot grant privileged marker access.
   await assertSucceeds(
     libDb.collection("users").doc(studentUid).update({
       role: "STAFF",
@@ -461,7 +461,8 @@ test("All non-God users register strictly as PENDING STUDENT; God, Admins, and L
       updatedAt: new Date(Date.now() - 500),
     })
   );
-  await assertSucceeds(libDb.collection("librarians").doc(studentUid).set({ active: true }));
+  await assertFails(libDb.collection("librarians").doc(studentUid).set({ active: true }));
+  await assertFails(libDb.collection("admins").doc(studentUid).set({ active: true }));
 
   // Admin CAN promote a user to LIBRARIAN/ADMIN and manage markers
   await assertSucceeds(
