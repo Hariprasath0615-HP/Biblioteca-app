@@ -1,6 +1,7 @@
 package com.example.model
 
 import androidx.compose.ui.graphics.Color
+import java.util.concurrent.ConcurrentHashMap
 
 enum class BodySilhouette { ROUND_BLOB, LITHE_FELINE, STOUT_DRAKE, AVIAN_OVAL, SERPENT_COIL, SPRITE_CHIBI, SHELL_BEAST, SPECTRAL_CLOAK }
 enum class EarHornType { NONE, FLUFFY_EARS, POINTED_FOX, HORNS_CURVED, ANTLERS, FIN_CREST, HALO_CROWN, FEATHER_PLUME }
@@ -103,11 +104,11 @@ object CreatureCatalog {
         Triple(Color(0xFF7EC4CF), Color(0xFFE6F8FA), Color(0xFFE07A5F))  // Sky Cyan & Terracotta
     )
 
-    private val cache = HashMap<Int, CreatureSpecies>(128)
+    private val cache = ConcurrentHashMap<Int, CreatureSpecies>(128)
 
     fun getById(rawId: Int): CreatureSpecies {
         val id = rawId.coerceIn(1, TOTAL_CREATURES)
-        return cache.getOrPut(id) { generateSpecies(id) }
+        return cache.computeIfAbsent(id) { generateSpecies(it) }
     }
 
     fun starterPool(): List<CreatureSpecies> = listOf(
