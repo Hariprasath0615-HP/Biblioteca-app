@@ -481,12 +481,16 @@ service cloud.firestore {
     match /store_items/{itemId} {
       allow get, list: if isGod() || isStudentOwner(request.auth.uid);
       allow create, delete: if isValidId(itemId) && isGod();
-      // Students may only decrement stock as part of a purchase; catalogue management stays God-only.
+      // Students may only decrement stock for egg products; God alone manages catalogue data.
       allow update: if isValidId(itemId) && (
         isGod() ||
         (isStudentOwner(request.auth.uid) &&
          existing().get('effectType', '') is string &&
-         existing().get('effectType', '').matches('^EGG_[A-Z]+
+         existing().get('effectType', '').matches('^EGG_.*') &&
+         incoming().get('effectType', '') == existing().get('effectType', '') &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+         incoming().stock is int && incoming().stock >= 0 &&
+         incoming().stock < existing().stock)
       );
     }
 
