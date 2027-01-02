@@ -1010,6 +1010,10 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 )
             )
             batch.commit().await()
+            if (newRole == UserRole.STAFF || newRole == UserRole.LIBRARIAN || newRole == UserRole.ADMIN) {
+                val pets = db.collection("users").document(target.authUid).collection("pets").get().await()
+                pets.documents.forEach { it.reference.delete().await() }
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1383,14 +1387,43 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         return try {
             val batch = db.batch()
             val resolvedHouse = newHouseId.ifBlank { target.houseId.ifBlank { "embercrest" } }
-            batch.update(
-                db.collection("users").document(target.authUid),
-                mapOf(
-                    "role" to newRole.name,
-                    "houseId" to resolvedHouse,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+            val roleUpdates = mutableMapOf<String, Any>(
+                "role" to newRole.name,
+                "houseId" to resolvedHouse,
+                "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (newRole == UserRole.STUDENT) {
+                roleUpdates.putAll(mapOf(
+                    "goldCoins" to 0L,
+                    "silverCoins" to 0L,
+                    "gems" to emptyMap<String, Long>(),
+                    "inventory" to mapOf("food_normal" to 2L),
+                    "hasInitialEgg" to true,
+                    "eggHatched" to false,
+                    "eggTapCount" to 0L,
+                    "dailyEggTapCount" to 0L,
+                    "gamePrivilegesRemoved" to false
+                ))
+            } else if (newRole == UserRole.STAFF || newRole == UserRole.LIBRARIAN || newRole == UserRole.ADMIN) {
+                roleUpdates.putAll(mapOf(
+                    "goldCoins" to 0L,
+                    "silverCoins" to 0L,
+                    "gems" to emptyMap<String, Long>(),
+                    "inventory" to emptyMap<String, Long>(),
+                    "hasInitialEgg" to false,
+                    "eggHatched" to false,
+                    "eggTapCount" to 0L,
+                    "dailyEggTapCount" to 0L,
+                    "eggTapDays" to 0L,
+                    "lastEggTapDay" to "",
+                    "eggReadingDays" to 0L,
+                    "lastReadingDay" to "",
+                    "dailyStreak" to 0L,
+                    "lastDailyClaimDay" to "",
+                    "gamePrivilegesRemoved" to true
+                ))
+            }
+            batch.update(db.collection("users").document(target.authUid), roleUpdates)
             batch.update(
                 db.collection("academy_profiles").document(target.authUid),
                 mapOf(
