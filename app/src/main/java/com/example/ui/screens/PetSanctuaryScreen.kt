@@ -278,25 +278,43 @@ fun PetSanctuaryScreen(
         }
 
         // Egg Hatching Controls (Tapping Only: 20/day, 140 total) OR Active Pet Stats & Care
-        if (!user.eggHatched || activePet == null) {
+        if (isIncubating) {
             item {
-                val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-                val tapsToday = if (user.lastEggTapDay == todayIso) user.dailyEggTapCount.toInt() else 0
-                val tapReady = user.eggTapCount >= 140L
-                val canTapToday = tapsToday < 20 && !tapReady
-                RpgCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("Egg Hatching (Tap Method Only)", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(10.dp))
-                    StatMeterBar("Total Taps (140 required to hatch)", user.eggTapCount.toInt().coerceAtMost(140), 140, RoyalLavender)
+                RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = hatchRarity.color) {
+                    Text(
+                        if (purchasedEggIncubating) "Creature Egg Incubation" else "Academy Starter Egg",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Spacer(Modifier.height(9.dp))
+                    StatMeterBar(
+                        "Hatch Taps ($requiredTaps required)",
+                        hatchTapCount.toInt().coerceAtMost(requiredTaps.toInt()),
+                        requiredTaps.toInt(),
+                        hatchRarity.color
+                    )
                     Spacer(Modifier.height(8.dp))
-                    StatMeterBar("Today's Taps (Max 20 per day)", tapsToday.coerceAtMost(20), 20, RoseQuartz)
-                    Text("Active Tap Days: ${user.eggTapDays}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    StatMeterBar("Today's Taps (20 maximum)", hatchTapsToday.coerceAtMost(20), 20, RoseQuartz)
+                    if (purchasedEggIncubating) {
+                        Text("Nestkeeper boosters: $boosterCount / 4 • Each removes 20 taps", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        hatchSpecies?.let { species ->
+                            Text(
+                                "Egg shell details: ${species.primaryElement().label} resonance • ${species.category.label}. The creature's identity stays hidden until hatching.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text("Active Tap Days: ${user.eggTapDays}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Spacer(Modifier.height(12.dp))
 
                     RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = MutedGold) {
-                        Text("A Surprise Companion Awaits!", style = MaterialTheme.typography.titleMedium)
+                        Text("A New Companion Awaits", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Your hatch result is rolled securely when the egg opens. Every rarity has its own discovery odds, and you cannot choose or preview the creature beforehand.",
+                            if (purchasedEggIncubating)
+                                "Your egg is resting in its bird nest. Keep tapping to warm the shell. Its elemental markings hint at the creature inside, but the full reveal waits until the hatch."
+                            else
+                                "Warm your academy starter egg with daily taps. When it reaches the target, the creature is revealed in a hatch celebration.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -312,9 +330,13 @@ fun PetSanctuaryScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         RpgButton(
-                            text = if (tapReady) "140/140 Done" else if (!canTapToday) "20/20 Today" else "Tap Egg ($tapsToday/20)",
+                            text = when {
+                                hatchReady -> "Ready ($hatchTapCount/$requiredTaps)"
+                                !canTapEgg -> "20/20 Today"
+                                else -> "Tap Egg ($hatchTapsToday/20)"
+                            },
                             icon = Icons.Filled.TouchApp,
-                            enabled = canTapToday,
+                            enabled = canTapEgg,
                             onClick = onTapEgg,
                             modifier = Modifier.weight(1f),
                             testTag = "tap_egg_button"
@@ -322,22 +344,49 @@ fun PetSanctuaryScreen(
                         RpgButton(
                             text = "Hatch Egg",
                             icon = Icons.Filled.AutoAwesome,
-                            enabled = tapReady || isVerifiedGod,
-                            onClick = { onHatchEgg(0, nicknameDraft, isVerifiedGod) },
+                            enabled = if (purchasedEggIncubating) hatchReady else (hatchReady || isVerifiedGod),
+                            onClick = {
+                                if (purchasedEggIncubating) onHatchPurchasedEgg(nicknameDraft)
+                                else onHatchEgg(0, nicknameDraft, isVerifiedGod)
+                            },
                             modifier = Modifier.weight(1f),
                             containerColor = ForestSage,
                             testTag = "hatch_egg_button"
                         )
                     }
-                    if (!tapReady && !isVerifiedGod) {
+                    if (purchasedEggIncubating) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Nestkeeper's Booster", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text("Remove 20 taps • maximum four per egg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            RpgButton(
+                                text = if (boosterCount >= 4L) "Max Boosters" else "Use Booster",
+                                icon = Icons.Filled.Bolt,
+                                enabled = boosterCount < 4L && (isVerifiedGod || user.itemCount("hatching_booster") > 0L),
+                                onClick = onUseHatchingBooster,
+                                containerColor = MutedGold,
+                                testTag = "use_hatching_booster"
+                            )
+                        }
+                    } else if (!hatchReady && !isVerifiedGod) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Tap your Magical Egg up to 20 times per day. At 140 taps, your surprise companion is ready to hatch!",
+                            "Tap your Magical Egg up to 20 times per day. At 140 taps, your starter companion is ready to hatch!",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+            }
+        } else if (activePet == null) {
+            item {
+                EmptyStateRpg(
+                    animal = MessengerAnimal.BABY_DRAGON,
+                    title = "Your Nest Is Empty",
+                    subtitle = "Visit the Creature Chest Market, open a rarity chest, and place its egg in the sanctuary nest."
+                )
             }
         } else {
             item {
