@@ -233,3 +233,244 @@ exports.hatchPurchasedEgg = onCall({ region: "us-central1", enforceAppCheck: fal
     throw new HttpsError("internal", "The egg could not be opened. Your egg and collection were preserved.");
   }
 });
+
+
+// --- RARITY CHESTS AND TAP-TO-HATCH PURCHASED EGGS ---
+exports.openRarityChest = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before opening a creature chest.");
+  const uid = request.auth.uid;
+  const chestId = String(request.data?.chestId || "");
+  if (!/^chest_(common|uncommon|rare|epic|legendary)$/.test(chestId)) {
+    throw new HttpsError("invalid-argument", "Choose a valid rarity chest.");
+  }
+  const tier = chestId.slice("chest_".length).toUpperCase();
+  const eggId = `egg_${tier.toLowerCase()}`;
+  const userRef = db.collection("users").doc(uid);
+  const chestRef = db.collection("store_items").doc(chestId);
+  try {
+    const result = await db.runTransaction(async (tx) => {
+      const [userSnap, chestSnap, godMarker] = await Promise.all([
+        tx.get(userRef), tx.get(chestRef), tx.get(db.collection("god_accounts").doc(uid))
+      ]);
+      if (!userSnap.exists) throw new HttpsError("not-found", "Your academy account could not be found.");
+      const role = String(userSnap.get("role") || "").toUpperCase();
+      const isGod = role === "GOD" && godMarker.exists;
+      if (role !== "STUDENT" && !isGod) throw new HttpsError("permission-denied", "Only Students and verified God can open creature chests.");
+      if (!chestSnap.exists || chestSnap.get("effectType") !== `CHEST_${tier}`) {
+        throw new HttpsError("failed-precondition", "This chest is not available in the creature market.");
+      }
+      const inventory = { ...(userSnap.get("inventory") || {}) };
+      const owned = Number(inventory[chestId] || 0);
+      if (!isGod && owned < 1) throw new HttpsError("failed-precondition", "You do not have this chest in your vault.");
+      if (!isGod) delete inventory[chestId] === undefined
+        ? (inventory[chestId] = owned - 1)
+        : undefined;
+      if (!isGod && owned > 1) inventory[chestId] = owned - 1;
+      inventory[eggId] = Number(inventory[eggId] || 0) + 1;
+      tx.update(userRef, { inventory, updatedAt: FieldValue.serverTimestamp() });
+      return { eggId, rarity: tier, name: chestSnap.get("name") || "Creature Chest" };
+    });
+    return result;
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error("openRarityChest failed", error);
+    throw new HttpsError("internal", "The chest could not be opened. Your vault has been preserved.");
+  }
+});
+
+exports.beginPurchasedEggHatch = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before placing an egg in the nest.");
+  const uid = request.auth.uid;
+  const eggId = String(request.data?.eggId || "");
+  if (!/^egg_(common|uncommon|rare|epic|legendary)$/.test(eggId)) {
+    throw new HttpsError("invalid-argument", "Only rarity eggs can be incubated.");
+  }
+  const userRef = db.collection("users").doc(uid);
+  const petsQuery = userRef.collection("pets");
+  const profileRef = db.collection("academy_profiles").doc(uid);
+  try {
+    const result = await db.runTransaction(async (tx) => {
+      const [userSnap, petsSnap, profileSnap, godMarker] = await Promise.all([
+        tx.get(userRef), tx.get(petsQuery), tx.get(profileRef), tx.get(db.collection("god_accounts").doc(uid))
+      ]);
+      if (!userSnap.exists) throw new HttpsError("not-found", "Your academy account could not be found.");
+      const role = String(userSnap.get("role") || "").toUpperCase();
+      const isGod = role === "GOD" && godMarker.exists;
+      if (role !== "STUDENT" && !isGod) throw new HttpsError("permission-denied", "Only Students and verified God can incubate eggs.");
+      if (String(userSnap.get("activeHatchEggId") || "").length > 0) {
+        throw new HttpsError("failed-precondition", "Finish the egg already in your nest before starting another.");
+      }
+      if (!isGod && petsSnap.size >= 1) {
+        throw new HttpsError("failed-precondition", "Students may keep one companion. Additional companions must be gifted by God.");
+      }
+      if (isGod && petsSnap.size >= 500) throw new HttpsError("resource-exhausted", "The God collection has reached its safety limit.");
+      const inventory = { ...(userSnap.get("inventory") || {}) };
+      const owned = Number(inventory[eggId] || 0);
+      if (!isGod && owned < 1) throw new HttpsError("failed-precondition", "This egg is not in your vault.");
+      const pity = userSnap.get("eggPity") || {};
+      const chestTier = eggId.slice(4).toUpperCase();
+      const pityCount = Number(pity[chestTier] || 0);
+      const resultRarity = rollEggOutcome(chestTier, pityCount);
+      const ownedIds = new Set(petsSnap.docs.map((doc) => Number(doc.get("creatureId"))));
+      const available = [];
+      for (let id = 1; id <= TOTAL_SPECIES; id++) {
+        if (rarityForId(id) === resultRarity && !ownedIds.has(id)) available.push(id);
+      }
+      if (!available.length) throw new HttpsError("failed-precondition", "No undiscovered creature is available in this hatch tier.");
+      const creatureId = available[randomInt(available.length)];
+      if (!isGod) {
+        if (owned === 1) delete inventory[eggId];
+        else inventory[eggId] = owned - 1;
+      }
+      tx.update(userRef, {
+        inventory,
+        activeHatchEggId: eggId,
+        activeHatchRarity: resultRarity,
+        activeHatchCreatureId: creatureId,
+        activeHatchTapCount: 0,
+        activeHatchDailyTapCount: 0,
+        activeHatchTapDay: "",
+        activeHatchBoosters: 0,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      const species = speciesMetadata(creatureId);
+      return {
+        eggId, rarity: resultRarity, creatureId, speciesHint: species.category,
+        targetTaps: 140, dailyTapLimit: 20
+      };
+    });
+    return result;
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error("beginPurchasedEggHatch failed", error);
+    throw new HttpsError("internal", "The egg could not be placed in the nest. Your vault has been preserved.");
+  }
+});
+
+exports.useHatchingBooster = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before using a hatching booster.");
+  const uid = request.auth.uid;
+  const userRef = db.collection("users").doc(uid);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const [userSnap, godMarker] = await Promise.all([
+        tx.get(userRef), tx.get(db.collection("god_accounts").doc(uid))
+      ]);
+      if (!userSnap.exists) throw new HttpsError("not-found", "Your academy account could not be found.");
+      const role = String(userSnap.get("role") || "").toUpperCase();
+      const isGod = role === "GOD" && godMarker.exists;
+      if (role !== "STUDENT" && !isGod) throw new HttpsError("permission-denied", "Only Students and verified God can use hatching boosters.");
+      if (!String(userSnap.get("activeHatchEggId") || "")) {
+        throw new HttpsError("failed-precondition", "Place an egg in the nest before using a booster.");
+      }
+      const boosts = Number(userSnap.get("activeHatchBoosters") || 0);
+      if (boosts >= 4) throw new HttpsError("failed-precondition", "This egg already has the maximum four hatching boosters.");
+      const inventory = { ...(userSnap.get("inventory") || {}) };
+      const owned = Number(inventory.hatching_booster || 0);
+      if (!isGod && owned < 1) throw new HttpsError("failed-precondition", "You do not have a hatching booster in your vault.");
+      if (!isGod) {
+        if (owned === 1) delete inventory.hatching_booster;
+        else inventory.hatching_booster = owned - 1;
+      }
+      const next = boosts + 1;
+      tx.update(userRef, {
+        inventory,
+        activeHatchBoosters: next,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      return { boosters: next, requiredTaps: Math.max(60, 140 - next * 20) };
+    });
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error("useHatchingBooster failed", error);
+    throw new HttpsError("internal", "The booster could not be applied. Your inventory has been preserved.");
+  }
+});
+
+exports.completePurchasedEggHatch = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before hatching your companion.");
+  const uid = request.auth.uid;
+  const nickname = String(request.data?.nickname || "").trim().slice(0, 40);
+  const userRef = db.collection("users").doc(uid);
+  const petsQuery = userRef.collection("pets");
+  const petRef = petsQuery.doc();
+  const profileRef = db.collection("academy_profiles").doc(uid);
+  try {
+    const pet = await db.runTransaction(async (tx) => {
+      const [userSnap, petsSnap, profileSnap, godMarker] = await Promise.all([
+        tx.get(userRef), tx.get(petsQuery), tx.get(profileRef), tx.get(db.collection("god_accounts").doc(uid))
+      ]);
+      if (!userSnap.exists) throw new HttpsError("not-found", "Your academy account could not be found.");
+      const role = String(userSnap.get("role") || "").toUpperCase();
+      const isGod = role === "GOD" && godMarker.exists;
+      if (role !== "STUDENT" && !isGod) throw new HttpsError("permission-denied", "Only Students and verified God can hatch companions.");
+      const eggId = String(userSnap.get("activeHatchEggId") || "");
+      const resultRarity = String(userSnap.get("activeHatchRarity") || "");
+      const creatureId = Number(userSnap.get("activeHatchCreatureId") || 0);
+      const taps = Number(userSnap.get("activeHatchTapCount") || 0);
+      const boosters = Number(userSnap.get("activeHatchBoosters") || 0);
+      const requiredTaps = Math.max(60, 140 - boosters * 20);
+      if (!/^egg_(common|uncommon|rare|epic|legendary)$/.test(eggId) ||
+          !["COMMON","UNCOMMON","RARE","EPIC","LEGENDARY"].includes(resultRarity) ||
+          creatureId < 1 || creatureId > TOTAL_SPECIES) {
+        throw new HttpsError("failed-precondition", "No valid egg is incubating in your nest.");
+      }
+      if (taps < requiredTaps) {
+        throw new HttpsError("failed-precondition", `Your egg needs ${requiredTaps - taps} more taps before it can hatch.`);
+      }
+      if (!isGod && petsSnap.size >= 1) {
+        throw new HttpsError("failed-precondition", "Students may keep one companion. Additional companions must be gifted by God.");
+      }
+      if (isGod && petsSnap.size >= 500) throw new HttpsError("resource-exhausted", "The God collection has reached its safety limit.");
+      const species = speciesMetadata(creatureId);
+      const safeNickname = nickname || species.name;
+      const rarityOrdinal = rarityTier(resultRarity);
+      const petData = {
+        userId: uid, creatureId, speciesName: species.name, nickname: safeNickname,
+        category: species.category, rarity: resultRarity, stage: "BABY", stars: 1,
+        hp: 100, energy: 100,
+        power: creatureId >= 1031 ? 42 + (creatureId % 9) : 12 + ((creatureId - 1) % 9) + rarityOrdinal * 8,
+        defence: creatureId >= 1031 ? 38 + (creatureId % 7) : 10 + (((creatureId - 1) * 2) % 8) + rarityOrdinal * 6,
+        xp: 0, activeCompanion: petsSnap.empty, giftOrigin: "", namingAllowed: true,
+        abilityName: "Friendship Spark", lastHpCalcAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+      };
+      const pity = { ...(userSnap.get("eggPity") || {}) };
+      const pityTier = eggId.slice(4).toUpperCase();
+      const oldPity = Number(pity[pityTier] || 0);
+      pity[pityTier] = resultRarity === "LEGENDARY" ? 0 : oldPity + 1;
+      tx.create(petRef, petData);
+      tx.update(userRef, {
+        eggHatched: true,
+        eggPity: pity,
+        activeHatchEggId: "",
+        activeHatchRarity: "",
+        activeHatchCreatureId: 0,
+        activeHatchTapCount: 0,
+        activeHatchDailyTapCount: 0,
+        activeHatchTapDay: "",
+        activeHatchBoosters: 0,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      if (petsSnap.empty) {
+        const profileData = {
+          activePetName: safeNickname, activeCreatureId: creatureId, activePetStage: "BABY",
+          activePetStars: 1, activePetPower: petData.power, activePetDefence: petData.defence,
+          updatedAt: FieldValue.serverTimestamp()
+        };
+        if (profileSnap.exists) tx.update(profileRef, profileData);
+      }
+      return {
+        id: petRef.id, creatureId, speciesName: species.name, nickname: safeNickname,
+        category: species.category, rarity: resultRarity, stage: "BABY", stars: 1,
+        hp: 100, energy: 100, power: petData.power, defence: petData.defence,
+        xp: 0, activeCompanion: petData.activeCompanion
+      };
+    });
+    return { pet };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error("completePurchasedEggHatch failed", error);
+    throw new HttpsError("internal", "The egg could not hatch. Your progress has been preserved.");
+  }
+});
