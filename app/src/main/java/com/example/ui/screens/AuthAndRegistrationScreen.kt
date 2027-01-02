@@ -284,8 +284,8 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 390.dp, max = 470.dp)
-                        .clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 430.dp, max = 500.dp)
+                        .clip(RoundedCornerShape(bottomStart = 38.dp, bottomEnd = 38.dp))
                 ) {
                     Image(
                         painter = painterResource(R.drawable.img_academy_world),
@@ -296,40 +296,57 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0f to Color(0x33100B25),
-                                0.48f to Color(0x5520183B),
+                                0f to Color(0x44100B25),
+                                0.38f to Color(0x3320183B),
+                                0.72f to Color(0xAA171126),
                                 1f to Color(0xFF171126)
                             )
                         )
                     )
-                    Column(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 30.dp)
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp),
+                        color = Color(0xCC211832),
+                        shape = RoundedCornerShape(50),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MutedGold.copy(alpha = 0.72f))
                     ) {
-                        Surface(
-                            color = Color(0xCC251B3D),
-                            shape = RoundedCornerShape(50),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MutedGold.copy(alpha = 0.8f))
-                        ) {
-                            Text(
-                                "✦  YOUR ADVENTURE BEGINS",
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                                color = MutedGold,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "✦  THE COMPANION ADVENTURE  ✦",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            color = Color(0xFFFFDE91),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    MessengerAnimalIllustration(
+                        MessengerAnimal.BABY_DRAGON,
+                        sizeDp = 154.dp,
+                        modifier = Modifier.align(Alignment.Center).padding(top = 22.dp)
+                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, bottom = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
                             "BIBLIOTICA",
                             style = MaterialTheme.typography.displayLarge,
                             color = Color.White,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Center
                         )
                         Text(
-                            "A WORLD OF BOOKS, BEASTS & BOUNDLESS MAGIC",
+                            "HATCH • EXPLORE • BATTLE • DISCOVER",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFFFFD98B),
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(9.dp))
+                        Text(
+                            "A living academy filled with curious creatures and forgotten realms.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFECE3FF),
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -346,10 +363,10 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 88.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Your next chapter awaits.", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+                            Text("YOUR LEGEND STARTS HERE", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.ExtraBold)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Raise a companion. Discover new realms. Build your legend.",
+                                "Choose your companion, explore magical lands and grow your collection.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -361,7 +378,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                         containerColor = Color(0xEE261D3D),
                         borderColor = MutedGold.copy(alpha = 0.65f)
                     ) {
-                        Text("ENTER THE ACADEMY", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        Text("ENTER THE REALM", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
                         Text(
                             "Sign in to continue your adventure and keep your progress safe.",
                             style = MaterialTheme.typography.bodySmall,
