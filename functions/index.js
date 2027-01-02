@@ -6,6 +6,28 @@ const { randomInt } = require("node:crypto");
 initializeApp();
 const db = getFirestore();
 const TOTAL_SPECIES = 1050;
+const PREFIXES = ["Lumi","Vel","Astra","Bram","Cinder","Dew","Elv","Fae","Glim","Haze","Iris","Jasp","Kestrel","Lark","Moss","Nyx","Opal","Petal","Quill","Rune","Sable","Thorn","Umbra","Vesper","Wisp","Zephyr","Aether","Beryl","Clover","Dusk","Echo","Fern","Garnet","Hollow","Ivory","Juniper","Koi","Lichen","Mirth","Nectar","Onyx","Plume","Quartz","Ripple","Sol","Tinsel","Ursa","Verdant","Willow","Zinnia"];
+const ROOTS = ["puff","whisk","drake","finch","kit","sprout","fin","glint","wisp","marrow","spark","claw","wing","tail","bloom","shell","moth","hound","lynx","newt","owl","hare","stag","sprite","shade","ember","frost","crest","orb","wyrm"];
+const CATEGORIES = ["MYTHICAL","DRAGONS","CATS_DOGS","BIRDS","FOXES_RABBITS","FOREST","AQUATIC","FAIRIES","GHOSTS","FRIENDLY_UNDEAD","ELEMENTAL","HYBRID"];
+const SIGNATURE_NAMES = {
+  1031:"Puffalo",1032:"Emberkit",1033:"Bloopfin",1034:"Mossmunk",1035:"Starwhisk",
+  1036:"Shellby",1037:"Twizzle",1038:"Cinnabun",1039:"Prismole",1040:"Petalyn",
+  1041:"Noodlebug",1042:"Pebblit",1043:"Frostmew",1044:"Drizzlewing",1045:"Duskpaws",
+  1046:"Bramblepup",1047:"Lullabell",1048:"Coraloo",1049:"Mallowisp",1050:"Tumblet"
+};
+function speciesMetadata(id) {
+  if (SIGNATURE_NAMES[id]) return { name: SIGNATURE_NAMES[id], category: ({
+    1031:"FOREST",1032:"CATS_DOGS",1033:"AQUATIC",1034:"FOREST",1035:"FAIRIES",
+    1036:"AQUATIC",1037:"BIRDS",1038:"FOXES_RABBITS",1039:"ELEMENTAL",1040:"FAIRIES",
+    1041:"HYBRID",1042:"ELEMENTAL",1043:"CATS_DOGS",1044:"BIRDS",1045:"GHOSTS",
+    1046:"FOREST",1047:"FAIRIES",1048:"AQUATIC",1049:"GHOSTS",1050:"DRAGONS"
+  })[id] };
+  const idx = id - 1;
+  const prefix = PREFIXES[(idx + Math.floor(idx / 50) * 7) % PREFIXES.length];
+  const root = ROOTS[(Math.floor(idx / PREFIXES.length) + idx * 3) % ROOTS.length];
+  const category = CATEGORIES[(idx * 5 + Math.floor(idx / 12)) % CATEGORIES.length];
+  return { name: `${prefix}${root} ${String(id).padStart(4, "0")}`, category };
+}
 
 function rarityForId(id) {
   // Mirrors CreatureCatalog's deterministic rarity schedule exactly.
@@ -65,21 +87,21 @@ exports.hatchStarterEgg = onCall({ region: "us-central1", enforceAppCheck: false
       }
       const taps = Number(userSnap.get("eggTapCount") || 0);
       if (!isGod && taps < 140) throw new HttpsError("failed-precondition", "Your egg needs 140 taps before it can hatch.");
-      const speciesName = String(request.data?.speciesName || "").trim().slice(0, 40);
-      const safeNickname = nickname || speciesName || "New Companion";
+      const species = speciesMetadata(creatureId);
+      const safeNickname = nickname || species.name;
       const petData = {
         userId: uid,
         creatureId,
-        speciesName: speciesName || `Companion #${creatureId}`,
+        speciesName: species.name,
         nickname: safeNickname,
-        category: String(request.data?.category || "HYBRID"),
+        category: species.category,
         rarity,
         stage: "BABY",
         stars: 1,
         hp: 100,
         energy: 100,
-        power: 18,
-        defence: 14,
+        power: creatureId >= 1031 ? 42 + (creatureId % 9) : 12 + ((creatureId - 1) % 9) + (["COMMON","UNCOMMON","RARE","EPIC","LEGENDARY"].indexOf(rarity) * 8),
+        defence: creatureId >= 1031 ? 38 + (creatureId % 7) : 10 + (((creatureId - 1) * 2) % 8) + (["COMMON","UNCOMMON","RARE","EPIC","LEGENDARY"].indexOf(rarity) * 6),
         xp: 0,
         activeCompanion: true,
         giftOrigin: "",
