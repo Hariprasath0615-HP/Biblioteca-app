@@ -135,7 +135,7 @@ private fun BiblioticaRootApp(
             factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return BiblioticaViewModel(repo, arenaRepo, user.uid) as T
+                    return BiblioticaViewModel(repo, arenaRepo, user.uid, ThemePrefs(context.applicationContext)) as T
                 }
             }
         )
