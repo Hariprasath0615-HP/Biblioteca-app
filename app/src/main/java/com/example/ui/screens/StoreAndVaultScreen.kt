@@ -130,7 +130,7 @@ fun StoreAndVaultScreen(
                             }
                             RpgButton(
                                 text = "Buy Egg",
-                                icon = Icons.Filled.Egg,
+                                icon = Icons.Filled.ShoppingBag,
                                 onClick = { onBuyItem(item) },
                                 enabled = item.stock > 0L,
                                 testTag = "buy_${item.id}"
