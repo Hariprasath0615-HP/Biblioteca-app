@@ -93,13 +93,21 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         val godSession = base.isVerifiedGodSession()
         val userRef = db.collection("users").document(uid)
         val storeRef = db.collection("store_items").document(item.id)
+        val petsQuery = userRef.collection("pets")
 
         return try {
             val receipt = db.runTransaction { tx ->
                 // Prices, stock, effect type and balances are read from Firestore, never trusted from UI state.
                 val account = tx.get(userRef)
                 val product = tx.get(storeRef)
+                val ownedPets = tx.get(petsQuery)
                 if (!account.exists()) throw IllegalStateException("Your scholar account could not be found.")
+                if (!godSession && account.getString("role") != UserRole.STUDENT.name) {
+                    throw SecurityException("Only Students can purchase eggs.")
+                }
+                if (!godSession && ownedPets.size() >= 1) {
+                    throw IllegalStateException("You already have a companion. Additional companions can only be gifted by God.")
+                }
                 if (!product.exists()) throw IllegalStateException("This egg is no longer available.")
 
                 val effectType = product.getString("effectType").orEmpty()
