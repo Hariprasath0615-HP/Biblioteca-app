@@ -142,7 +142,7 @@ private fun CreatureSpeciesCatalogue(
                 modifier = Modifier.fillMaxWidth().clickable { detailSpecies = species },
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, if (isDiscovered) element.color.copy(alpha = 0.78f) else species.rarity.color.copy(alpha = 0.28f)),
+                border = BorderStroke(1.5.dp, if (isDiscovered) element.color.copy(alpha = 0.78f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
                 tonalElevation = if (isDiscovered) 4.dp else 1.dp,
                 shadowElevation = if (isDiscovered) 3.dp else 0.dp
             ) {
@@ -167,9 +167,15 @@ private fun CreatureSpeciesCatalogue(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("${element.symbol} ${element.label}", style = MaterialTheme.typography.labelSmall, color = element.color, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isDiscovered) "${element.symbol} ${element.label}" else "???",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isDiscovered) element.color else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(Modifier.height(4.dp))
-                    RarityBadge(species.rarity)
+                    if (isDiscovered) RarityBadge(species.rarity)
+                    else Text("UNREGISTERED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (isActive) Text("Active Companion", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -309,7 +315,7 @@ private fun BossBestiaryCatalogue(defeatedBossIds: Set<String>, modifier: Modifi
                 modifier = Modifier.fillMaxWidth().clickable { detailBoss = boss },
                 shape = RoundedCornerShape(19.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, boss.element.color.copy(alpha = 0.72f)),
+                border = BorderStroke(1.5.dp, if (discovered) boss.element.color.copy(alpha = 0.72f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
                 tonalElevation = 3.dp
             ) {
                 Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
