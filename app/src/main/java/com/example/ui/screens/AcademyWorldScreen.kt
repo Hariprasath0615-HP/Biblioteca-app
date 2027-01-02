@@ -265,30 +265,36 @@ fun AcademyWorldScreen(
                 Triple(AppDestination.CALENDAR, "Observatory", PowderBlue),
                 Triple(AppDestination.MESSAGES, "Inbox (${unreadCount + pendingGiftCount})", BlushPink)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                destinations.chunked(3).forEach { rowItems ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        rowItems.forEach { (dest, sub, tint) ->
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 84.dp)
-                                    .clickable { onNavigate(dest) }
-                                    .testTag("dest_${dest.name.lowercase()}"),
-                                shape = RoundedCornerShape(18.dp),
-                                color = tint.copy(alpha = 0.45f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val columns = if (maxWidth < 360.dp) 2 else 3
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    destinations.chunked(columns).forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowItems.forEach { (dest, sub, tint) ->
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 88.dp)
+                                        .clickable { onNavigate(dest) }
+                                        .testTag("dest_${dest.name.lowercase()}"),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = tint.copy(alpha = 0.45f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                                 ) {
-                                    Icon(dest.icon, contentDescription = dest.label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(dest.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(dest.icon, contentDescription = dest.label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(dest.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
+                            }
+                            if (rowItems.size < columns) {
+                                repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
