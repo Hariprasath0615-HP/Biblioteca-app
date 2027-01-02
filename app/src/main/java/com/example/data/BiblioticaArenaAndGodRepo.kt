@@ -537,17 +537,26 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
 
         val uid = base.requireUserId()
-        if (uid in room.memberUids) return Result.success(Unit)
-        if (room.memberUids.size >= 4) return Result.failure(IllegalStateException("Party is full (4/4)."))
         return try {
-            db.collection("dungeon_rooms").document(room.id).update(
-                mapOf(
-                    "memberUids" to (room.memberUids + uid),
-                    "partyMembers" to (room.partyMembers + "${user.displayName} (${myPet.nickname} ★${myPet.stars})"),
-                    "battleLog" to (room.battleLog + "${user.displayName} joined the expedition!"),
+            val roomRef = db.collection("dungeon_rooms").document(room.id)
+            db.runTransaction { tx ->
+                val snap = tx.get(roomRef)
+                if (!snap.exists()) throw IllegalStateException("This expedition is no longer available.")
+                val status = snap.getString("status").orEmpty()
+                val members = (snap.get("memberUids") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                if (uid in members) return@runTransaction true
+                if (status != "WAITING") throw IllegalStateException("This expedition has already started; new members cannot join.")
+                if (members.size >= 4) throw IllegalStateException("Party is full (4/4).")
+                val names = (snap.get("partyMembers") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                val logs = (snap.get("battleLog") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                tx.update(roomRef, mapOf(
+                    "memberUids" to (members + uid),
+                    "partyMembers" to (names + "${user.displayName} (${myPet.nickname} ★${myPet.stars})"),
+                    "battleLog" to (logs + "${user.displayName} joined the expedition!").takeLast(40),
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+                ))
+                true
+            }.await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -559,26 +568,38 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun startOrStrikeDungeon(user: UserAccount, myPet: OwnedPet, room: DungeonRoom, isSpecial: Boolean): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
-
         val uid = base.requireUserId()
-        val partySize = max(1, room.memberUids.size)
-        val teamFactor = if (partySize >= 2) partySize else 2 // Ally NPC spirit assists solo scholar if needed
-        val rawStrike = max(18L, (myPet.power * (if (isSpecial) 3L else 2L) + teamFactor * 6L) - (room.monsterDefence / 3L))
-        val nextHp = max(0L, room.monsterHp - rawStrike)
-        val logs = (room.battleLog + "${myPet.nickname} & party struck ${room.monsterName} for $rawStrike damage!").takeLast(40)
-        val nextStatus = if (nextHp <= 0L) "VICTORY" else "IN_BATTLE"
-
         return try {
-            db.collection("dungeon_rooms").document(room.id).update(
-                mapOf(
+            val roomRef = db.collection("dungeon_rooms").document(room.id)
+            val result = db.runTransaction { tx ->
+                val snap = tx.get(roomRef)
+                if (!snap.exists()) throw IllegalStateException("This expedition no longer exists.")
+                val members = (snap.get("memberUids") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                if (uid !in members) throw SecurityException("Join this expedition before attacking its guardian.")
+                val status = snap.getString("status").orEmpty()
+                if (status != "WAITING" && status != "IN_BATTLE") {
+                    throw IllegalStateException("This guardian can no longer be attacked.")
+                }
+                val bossHp = snap.getLong("monsterHp") ?: 0L
+                val bossDefence = snap.getLong("monsterDefence") ?: 0L
+                if (bossHp <= 0L) throw IllegalStateException("This guardian has already been defeated.")
+                val partySize = max(1, members.size)
+                val teamFactor = if (partySize >= 2) partySize else 2
+                val rawStrike = max(18L, (myPet.power * (if (isSpecial) 3L else 2L) + teamFactor * 6L) - (bossDefence / 3L))
+                val nextHp = max(0L, bossHp - rawStrike)
+                val logs = ((snap.get("battleLog") as? List<*>)?.filterIsInstance<String>().orEmpty() +
+                    "${myPet.nickname} & party struck ${room.monsterName} for $rawStrike damage!").takeLast(40)
+                val nextStatus = if (nextHp <= 0L) "VICTORY" else "IN_BATTLE"
+                tx.update(roomRef, mapOf(
                     "monsterHp" to nextHp,
                     "status" to nextStatus,
-                    "turnIndex" to (room.turnIndex + 1L),
+                    "turnIndex" to ((snap.getLong("turnIndex") ?: 0L) + 1L),
                     "battleLog" to if (nextStatus == "VICTORY") logs + "Victory! ${room.monsterName} was vanquished!" else logs,
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-            Result.success(if (nextStatus == "VICTORY") "Boss defeated! Claim your treasure!" else "Dealt $rawStrike damage!")
+                ))
+                if (nextStatus == "VICTORY") "Boss defeated! Claim your treasure!" else "Dealt $rawStrike damage!"
+            }.await()
+            Result.success(result)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
