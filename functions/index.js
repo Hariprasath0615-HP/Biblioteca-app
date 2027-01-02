@@ -66,6 +66,7 @@ exports.hatchStarterEgg = onCall({ region: "us-central1", enforceAppCheck: false
   const nickname = String(request.data?.nickname || "").trim().slice(0, 40);
   const userRef = db.collection("users").doc(uid);
   const petRef = userRef.collection("pets").doc("starter_pet");
+  const petsQuery = userRef.collection("pets");
   const profileRef = db.collection("academy_profiles").doc(uid);
 
   // The secure random roll is performed on the server, never accepted from the client.
@@ -74,8 +75,8 @@ exports.hatchStarterEgg = onCall({ region: "us-central1", enforceAppCheck: false
 
   try {
     const pet = await db.runTransaction(async (tx) => {
-      const [userSnap, petSnap, profileSnap, godMarker] = await Promise.all([
-        tx.get(userRef), tx.get(petRef), tx.get(profileRef),
+      const [userSnap, petSnap, petsSnap, profileSnap, godMarker] = await Promise.all([
+        tx.get(userRef), tx.get(petRef), tx.get(petsQuery), tx.get(profileRef),
         tx.get(db.collection("god_accounts").doc(uid))
       ]);
       if (!userSnap.exists) throw new HttpsError("not-found", "Your scholar account could not be found.");
@@ -84,6 +85,9 @@ exports.hatchStarterEgg = onCall({ region: "us-central1", enforceAppCheck: false
       if (role !== "STUDENT" && !isGod) throw new HttpsError("permission-denied", "Only Students and verified God can hatch pets.");
       if (userSnap.get("eggHatched") === true || petSnap.exists) {
         throw new HttpsError("already-exists", "Your starter egg has already been hatched.");
+      }
+      if (!isGod && petsSnap.size >= 1) {
+        throw new HttpsError("failed-precondition", "Students can keep one companion. Additional companions must be gifted by God.");
       }
       const taps = Number(userSnap.get("eggTapCount") || 0);
       if (!isGod && taps < 140) throw new HttpsError("failed-precondition", "Your egg needs 140 taps before it can hatch.");
@@ -178,6 +182,9 @@ exports.hatchPurchasedEgg = onCall({ region: "us-central1", enforceAppCheck: fal
       const ownedCount = Number(inventory[itemId] || 0);
       if (!isGod && ownedCount < 1) throw new HttpsError("failed-precondition", "You do not have this egg in your vault.");
       if (petsSnap.size >= 500) throw new HttpsError("resource-exhausted", "Your creature collection has reached its 500 companion limit.");
+      if (!isGod && petsSnap.size >= 1) {
+        throw new HttpsError("failed-precondition", "Students can keep one companion. Additional companions must be gifted by God.");
+      }
       const ownedIds = new Set(petsSnap.docs.map((doc) => Number(doc.get("creatureId"))));
       const eggRarity = itemId.slice(4).toUpperCase();
       const pity = userSnap.get("eggPity") || {};
