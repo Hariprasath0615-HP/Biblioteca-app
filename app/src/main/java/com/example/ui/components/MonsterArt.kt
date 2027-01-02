@@ -773,16 +773,50 @@ private fun DrawScope.drawFace(
         }
     }
 
-    // Cute smile
-    drawArc(
-        color = outline,
-        startAngle = 15f,
-        sweepAngle = 150f,
-        useCenter = false,
-        topLeft = Offset(cx - headR * 0.18f, headCy + headR * 0.14f),
-        size = Size(headR * 0.36f, headR * 0.24f),
-        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+    // Tiny nose and expression-aware brows give each companion a clearer personality.
+    val browY = eyeY - eyeR * 1.48f
+    val browLift = when {
+        reaction == PetReaction.HAPPY || reaction == PetReaction.LEVEL_UP -> -eyeR * 0.12f
+        condition == PetCondition.TIRED || condition == PetCondition.DEATH_BED -> eyeR * 0.2f
+        condition == PetCondition.ZOMBIE -> eyeR * 0.12f
+        else -> 0f
+    }
+    drawLine(
+        outline,
+        Offset(cx - eyeDx - eyeR * 0.72f, browY + browLift),
+        Offset(cx - eyeDx + eyeR * 0.62f, browY - browLift * 0.35f),
+        strokeWidth = strokeW * 0.82f,
+        cap = StrokeCap.Round
     )
+    drawLine(
+        outline,
+        Offset(cx + eyeDx - eyeR * 0.62f, browY - browLift * 0.35f),
+        Offset(cx + eyeDx + eyeR * 0.72f, browY + browLift),
+        strokeWidth = strokeW * 0.82f,
+        cap = StrokeCap.Round
+    )
+    drawCircle(
+        color = accentColor.copy(alpha = 0.9f),
+        radius = headR * 0.035f,
+        center = Offset(cx, headCy + headR * 0.19f)
+    )
+
+    // Expression changes with the pet's state instead of using one fixed smile.
+    when {
+        condition == PetCondition.ZOMBIE -> {
+            drawLine(outline, Offset(cx - headR * 0.14f, headCy + headR * 0.43f), Offset(cx + headR * 0.14f, headCy + headR * 0.43f), strokeWidth = strokeW, cap = StrokeCap.Round)
+            drawLine(outline.copy(alpha = 0.65f), Offset(cx - headR * 0.08f, headCy + headR * 0.39f), Offset(cx - headR * 0.08f, headCy + headR * 0.47f), strokeWidth = strokeW * 0.55f)
+        }
+        condition == PetCondition.TIRED || condition == PetCondition.DEATH_BED -> {
+            drawArc(outline, 195f, 150f, false, Offset(cx - headR * 0.15f, headCy + headR * 0.27f), Size(headR * 0.3f, headR * 0.17f), style = Stroke(strokeW, cap = StrokeCap.Round))
+        }
+        reaction == PetReaction.HAPPY || reaction == PetReaction.LEVEL_UP -> {
+            drawArc(outline, 15f, 150f, false, Offset(cx - headR * 0.2f, headCy + headR * 0.18f), Size(headR * 0.4f, headR * 0.3f), style = Stroke(strokeW * 1.2f, cap = StrokeCap.Round))
+        }
+        else -> {
+            drawArc(outline, 15f, 150f, false, Offset(cx - headR * 0.18f, headCy + headR * 0.2f), Size(headR * 0.36f, headR * 0.24f), style = Stroke(strokeW, cap = StrokeCap.Round))
+        }
+    }
 }
 
 @Composable
