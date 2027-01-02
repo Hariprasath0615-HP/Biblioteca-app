@@ -84,7 +84,7 @@ fun PetSanctuaryScreen(
                 if (!user.eggHatched || activePet == null) {
                     val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
                     val tapsToday = if (user.lastEggTapDay == todayIso) user.dailyEggTapCount.toInt() else 0
-                    val canTapToday = tapsToday < 20 && user.eggTapCount < 140L
+                    val canTapToday = isVerifiedGod || (tapsToday < 20 && user.eggTapCount < 140L)
                     val tapProgress = (user.eggTapCount / 140f).coerceIn(0f, 1f)
                     Column(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
