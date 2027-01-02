@@ -38,7 +38,8 @@ fun StaffLibrarianAdminScreen(
     isVerifiedGod: Boolean = false
 ) {
     val isAdmin = currentUser.roleEnum() == UserRole.ADMIN || isVerifiedGod
-    val canManageRoles = currentUser.roleEnum() == UserRole.LIBRARIAN || isAdmin
+    val canManageRoles = isAdmin
+    val canManageHouse = isAdmin || currentUser.roleEnum() == UserRole.LIBRARIAN
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddBookDialog by remember { mutableStateOf(false) }
     var annTitle by remember { mutableStateOf("") }
@@ -249,27 +250,31 @@ fun StaffLibrarianAdminScreen(
                     RpgCard(modifier = Modifier.fillMaxWidth()) {
                         Text("${target.displayName} (${target.appUid})", style = MaterialTheme.typography.titleSmall)
                         Text("Role: ${target.roleEnum().label} • House: ${target.houseId.ifBlank { "None" }}", style = MaterialTheme.typography.bodySmall)
-                        if (canManageRoles && (!isGodTarget || isVerifiedGod)) {
+                        if ((canManageRoles || canManageHouse) && (!isGodTarget || isVerifiedGod)) {
                             Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                UserRole.entries.filter { role ->
-                                    isVerifiedGod || role == UserRole.STUDENT || role == UserRole.STAFF
-                                }.forEach { r ->
-                                    FilterChip(
-                                        selected = target.roleEnum() == r,
-                                        onClick = { onStaffUpdateUserRoleAndHouse(target, r, target.houseId.ifBlank { "embercrest" }) },
-                                        label = { Text(r.name.take(4)) },
-                                        modifier = Modifier.testTag("staff_role_${target.appUid}_${r.name}")
-                                    )
+                            if (canManageRoles) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    UserRole.entries.filter { role ->
+                                        isVerifiedGod || role == UserRole.STUDENT || role == UserRole.STAFF
+                                    }.forEach { r ->
+                                        FilterChip(
+                                            selected = target.roleEnum() == r,
+                                            onClick = { onStaffUpdateUserRoleAndHouse(target, r, target.houseId.ifBlank { "embercrest" }) },
+                                            label = { Text(r.name.take(4)) },
+                                            modifier = Modifier.testTag("staff_role_${target.appUid}_${r.name}")
+                                        )
+                                    }
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                houses.forEach { h ->
-                                    FilterChip(
-                                        selected = target.houseId == h.id,
-                                        onClick = { onStaffUpdateUserRoleAndHouse(target, target.roleEnum(), h.id) },
-                                        label = { Text(h.name.take(5)) }
-                                    )
+                            if (canManageHouse && (isAdmin || target.roleEnum() in setOf(UserRole.STUDENT, UserRole.STAFF))) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    houses.forEach { h ->
+                                        FilterChip(
+                                            selected = target.houseId == h.id,
+                                            onClick = { onStaffUpdateUserRoleAndHouse(target, target.roleEnum(), h.id) },
+                                            label = { Text(h.name.take(5)) }
+                                        )
+                                    }
                                 }
                             }
                         } else if (isGodTarget) {
