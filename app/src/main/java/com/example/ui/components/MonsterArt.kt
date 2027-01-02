@@ -503,6 +503,31 @@ private fun DrawScope.drawBody(
         }
     }
 
+    // Soft body sheen and tiny texture marks add depth without changing each species silhouette.
+    if (!isSilhouette) {
+        drawArc(
+            color = Color.White.copy(alpha = 0.19f),
+            startAngle = 202f,
+            sweepAngle = 116f,
+            useCenter = false,
+            topLeft = Offset(cx - bw * 0.47f, cy - bh * 0.39f),
+            size = Size(bw * 0.94f, bh * 0.78f),
+            style = Stroke(width = (bw * 0.045f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+        )
+        // A soft reflected-light spot gives the belly patch a rounded, satin finish.
+        if (pattern == MarkingPattern.BELLY_PATCH || pattern == MarkingPattern.CHEEK_BLUSH_RUNES) {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+                    center = Offset(cx - bw * 0.12f, cy + bh * 0.02f),
+                    radius = bw * 0.30f
+                ),
+                topLeft = Offset(cx - bw * 0.27f, cy - bh * 0.12f),
+                size = Size(bw * 0.54f, bh * 0.48f)
+            )
+        }
+    }
+
     // Little paws / feet for grounded charm
     if (silhouette != BodySilhouette.SPECTRAL_CLOAK && silhouette != BodySilhouette.SERPENT_COIL) {
         drawOval(color = bodyColor, topLeft = Offset(cx - bw * 0.42f, cy + bh * 0.36f), size = Size(bw * 0.28f, bh * 0.2f))
