@@ -795,7 +795,8 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
                 )
             }
 
-            if (totalTaps >= 140L) {
+            val godSession = isVerifiedGodSession()
+            if (totalTaps >= 140L && !godSession) {
                 throw IllegalStateException(
                     "Your egg has reached 140 taps and is ready to hatch!"
                 )
@@ -804,7 +805,7 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
             val currentTodayTaps =
                 if (previousDay == today) previousDailyTaps else 0L
 
-            if (currentTodayTaps >= 20L) {
+            if (currentTodayTaps >= 20L && !godSession) {
                 throw IllegalStateException(
                     "Daily tap limit reached (20 / 20 today). Come back tomorrow!"
                 )
@@ -985,7 +986,7 @@ suspend fun hatchInitialEgg(
                 )
             }
 
-            if (!overrideReady && latestTapCount < 140L) {
+            if (!overrideReady && latestTapCount < 140L && !isVerifiedGodSession()) {
                 throw IllegalStateException(
                     "Your egg needs 140 taps before it can hatch."
                 )
