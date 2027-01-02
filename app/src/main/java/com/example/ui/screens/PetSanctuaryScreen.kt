@@ -44,6 +44,8 @@ fun PetSanctuaryScreen(
     isVerifiedGod: Boolean,
     onTapEgg: () -> Unit,
     onHatchEgg: (speciesId: Int, nickname: String, overrideReady: Boolean) -> Unit,
+    onHatchPurchasedEgg: (nickname: String) -> Unit,
+    onUseHatchingBooster: () -> Unit,
     onSwitchPet: (OwnedPet) -> Unit,
     onRenamePet: (OwnedPet, String) -> Unit,
     onUseConsumable: (OwnedPet, String) -> Unit
@@ -57,6 +59,24 @@ fun PetSanctuaryScreen(
         return
     }
     val activePet = pets.firstOrNull { it.activeCompanion } ?: pets.firstOrNull()
+    val purchasedEggIncubating = user.activeHatchEggId.isNotBlank()
+    val initialEggIncubating = !user.eggHatched
+    val isIncubating = purchasedEggIncubating || initialEggIncubating
+    val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val boosterCount = if (purchasedEggIncubating) user.activeHatchBoosters.coerceIn(0L, 4L) else 0L
+    val requiredTaps = if (purchasedEggIncubating) maxOf(60L, 140L - boosterCount * 20L) else 140L
+    val hatchTapCount = if (purchasedEggIncubating) user.activeHatchTapCount else user.eggTapCount
+    val hatchTapsToday = if (purchasedEggIncubating) {
+        if (user.activeHatchTapDay == todayIso) user.activeHatchDailyTapCount.toInt() else 0
+    } else {
+        if (user.lastEggTapDay == todayIso) user.dailyEggTapCount.toInt() else 0
+    }
+    val hatchReady = hatchTapCount >= requiredTaps
+    val canTapEgg = isVerifiedGod || (!hatchReady && hatchTapsToday < 20)
+    val hatchProgress = (hatchTapCount.toFloat() / requiredTaps.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    val hatchRarity = if (purchasedEggIncubating) PetRarity.fromRaw(user.activeHatchRarity) else PetRarity.COMMON
+    val hatchSpecies = user.activeHatchCreatureId.takeIf { purchasedEggIncubating && it in 1L..CreatureCatalog.TOTAL_CREATURES.toLong() }
+        ?.let { CreatureCatalog.getById(it.toInt()) }
     var reaction by remember { mutableStateOf(PetReaction.IDLE) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var nicknameDraft by remember { mutableStateOf("") }
@@ -126,36 +146,71 @@ fun PetSanctuaryScreen(
                         .background(Color.Black.copy(alpha = 0.12f))
                 )
 
-                if (!user.eggHatched || activePet == null) {
-                    val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-                    val tapsToday = if (user.lastEggTapDay == todayIso) user.dailyEggTapCount.toInt() else 0
-                    val canTapToday = isVerifiedGod || (tapsToday < 20 && user.eggTapCount < 140L)
-                    val tapProgress = (user.eggTapCount / 140f).coerceIn(0f, 1f)
+                if (isIncubating || activePet == null) {
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        MagicalEggIllustration(
-                            progressFraction = tapProgress,
-                            wobble = true,
-                            modifier = Modifier
-                                .size(160.dp)
-                                .clickable(enabled = canTapToday) { onTapEgg() }
-                                .testTag("egg_tap_target")
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xEEFAF6FF)
-                        ) {
-                            Text(
-                                if (user.eggTapCount >= 140L) "Ready to Hatch! (${user.eggTapCount}/140)"
-                                else if (!canTapToday) "Today's Limit Reached (20/20)"
-                                else "Tap Egg to Warm ($tapsToday/20 today)",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF231D36),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
+                        if (isIncubating) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xEEFAF6FF),
+                                border = BorderStroke(1.dp, hatchRarity.color.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    if (purchasedEggIncubating) "${hatchRarity.label} Creature Egg • Nest Incubation" else "Academy Starter Egg • Nest Incubation",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFF231D36),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            if (hatchSpecies != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    MonsterIllustration(
+                                        species = hatchSpecies,
+                                        isSilhouette = true,
+                                        modifier = Modifier.size(46.dp)
+                                    )
+                                    Column(horizontalAlignment = Alignment.Start) {
+                                        Text("A creature stirs inside...", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "${hatchSpecies.primaryElement().symbol} ${hatchSpecies.primaryElement().label} resonance • ${hatchSpecies.category.label}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.92f)
+                                        )
+                                    }
+                                }
+                            }
+                            if (purchasedEggIncubating) {
+                                EggRarityIllustration(
+                                    rarity = hatchRarity,
+                                    modifier = Modifier.size(132.dp).clickable(enabled = canTapEgg) { onTapEgg() }.testTag("egg_tap_target"),
+                                    element = hatchSpecies?.primaryElement()
+                                )
+                            } else {
+                                MagicalEggIllustration(
+                                    progressFraction = hatchProgress,
+                                    wobble = true,
+                                    modifier = Modifier.size(132.dp).clickable(enabled = canTapEgg) { onTapEgg() }.testTag("egg_tap_target")
+                                )
+                            }
+                            BirdNestIllustration(modifier = Modifier.size(width = 178.dp, height = 48.dp))
+                            Surface(shape = RoundedCornerShape(50), color = Color(0xEEFAF6FF)) {
+                                Text(
+                                    if (hatchReady) "Ready to Hatch! ($hatchTapCount/$requiredTaps)"
+                                    else if (!canTapEgg) "Today's Limit Reached (20/20)"
+                                    else "Tap Egg to Warm • $hatchTapCount/$requiredTaps",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFF231D36),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                        } else {
+                            MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 58.dp)
+                            Text("Your nest is waiting", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            Text("Visit the Creature Chest Market to bring home an egg.", style = MaterialTheme.typography.labelSmall, color = Color.White)
                         }
                     }
                 } else {
