@@ -217,7 +217,8 @@ fun StoreAndVaultScreen(
                     items(ownedEntries, key = { it.key }) { (itemId, qty) ->
                         val catalogItem = storeItems.firstOrNull { it.id == itemId }
                         val label = catalogItem?.name ?: itemId.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                        val isPetConsumable = itemId != "mystery_box" && itemId != "frame_starlight"
+                        val isEgg = catalogItem?.effectType?.startsWith("EGG_") == true
+                        val isPetConsumable = itemId != "mystery_box" && itemId != "frame_starlight" && !isEgg
                         RpgCard(modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -230,6 +231,13 @@ fun StoreAndVaultScreen(
                                 }
                                 if (itemId == "mystery_box") {
                                     RpgButton(text = "Open", onClick = onOpenMysteryChest, testTag = "vault_open_chest")
+                                } else if (isEgg) {
+                                    RpgButton(
+                                        text = "Hatch Egg",
+                                        icon = Icons.Filled.AutoAwesome,
+                                        onClick = { onUseVaultItemOnPet(itemId) },
+                                        testTag = "vault_hatch_$itemId"
+                                    )
                                 } else if (isPetConsumable) {
                                     RpgButton(
                                         text = "Use on Pet",
