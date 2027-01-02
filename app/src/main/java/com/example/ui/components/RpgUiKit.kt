@@ -50,7 +50,8 @@ import com.example.ui.theme.*
 fun EggRarityIllustration(
     rarity: PetRarity,
     modifier: Modifier = Modifier.size(116.dp),
-    element: CreatureElement? = null
+    element: CreatureElement? = null,
+    species: CreatureSpecies? = null
 ) {
     val reducedMotion = LocalReducedMotion.current
     val floatTransition = rememberInfiniteTransition(label = "egg-idle-float")
@@ -74,10 +75,10 @@ fun EggRarityIllustration(
         PetRarity.LEGENDARY -> listOf(Color(0xFFFFE9A8), Color(0xFFB66B27), Color(0xFFFFF9D9), Color(0xFFFFD45E))
     }
     // The creature's element changes the shell glaze, markings and aura while rarity keeps its trim.
-    val eggMain = element?.color ?: shellTop
-    val eggDeep = element?.color?.copy(alpha = 0.72f) ?: shellBottom
-    val eggAccent = element?.color?.copy(alpha = 0.86f) ?: accent
-    val eggGlow = element?.color ?: glow
+    val eggMain = species?.primaryColor ?: element?.color ?: shellTop
+    val eggDeep = species?.secondaryColor ?: element?.color?.copy(alpha = 0.72f) ?: shellBottom
+    val eggAccent = species?.accentColor ?: element?.color?.copy(alpha = 0.86f) ?: accent
+    val eggGlow = element?.color ?: species?.accentColor ?: glow
     Canvas(
         modifier = modifier
             .offset(y = floatOffset.dp)
@@ -123,6 +124,40 @@ fun EggRarityIllustration(
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.018f)
             )
             drawCircle(Color.White.copy(alpha = 0.74f), radius = w * 0.022f, center = Offset(cx, cy + eggH * 0.30f))
+        }
+        species?.let { creature ->
+            // Species-specific shell markings make the egg a visual hint of its hidden companion.
+            val mark = creature.accentColor.copy(alpha = 0.9f)
+            when (creature.markingPattern) {
+                MarkingPattern.SOLID -> drawArc(mark, 205f, 120f, false, Offset(cx - eggW * 0.22f, cy - eggH * 0.12f), Size(eggW * 0.44f, eggH * 0.42f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.018f))
+                MarkingPattern.BELLY_PATCH -> drawOval(mark.copy(alpha = 0.72f), Offset(cx - eggW * 0.16f, cy + eggH * 0.11f), Size(eggW * 0.32f, eggH * 0.19f))
+                MarkingPattern.STRIPES -> repeat(3) { n ->
+                    val x = cx - eggW * 0.25f + n * eggW * 0.17f
+                    drawLine(mark, Offset(x, cy - eggH * 0.05f), Offset(x + eggW * 0.13f, cy + eggH * 0.23f), w * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                MarkingPattern.STAR_SPOTS -> listOf(-0.20f, 0f, 0.20f).forEachIndexed { index, x ->
+                    drawCircle(mark, radius = w * (0.022f + (index % 2) * 0.006f), center = Offset(cx + eggW * x, cy + eggH * (0.10f + (index % 2) * 0.11f)))
+                }
+                MarkingPattern.CRYSTAL_RUNES -> repeat(3) { n ->
+                    val x = cx + (n - 1) * eggW * 0.20f
+                    val y = cy + eggH * 0.10f
+                    val rune = Path().apply {
+                        moveTo(x, y - w * 0.035f)
+                        lineTo(x + w * 0.028f, y)
+                        lineTo(x, y + w * 0.035f)
+                        lineTo(x - w * 0.028f, y)
+                        close()
+                    }
+                    drawPath(rune, mark)
+                }
+                MarkingPattern.CHEEK_BLUSH_RUNES -> {
+                    drawCircle(mark, w * 0.035f, Offset(cx - eggW * 0.20f, cy + eggH * 0.12f))
+                    drawCircle(mark, w * 0.035f, Offset(cx + eggW * 0.20f, cy + eggH * 0.12f))
+                    drawArc(mark, 200f, 140f, false, Offset(cx - eggW * 0.12f, cy + eggH * 0.17f), Size(eggW * 0.24f, eggH * 0.16f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.016f))
+                }
+            }
+            // A tiny category glyph is replaced by a colour-coded crown mark from the creature's accent.
+            drawCircle(mark, radius = w * 0.024f, center = Offset(cx, cy - eggH * 0.02f))
         }
         // High-rarity eggs receive a restrained magical sparkle; reduced-motion keeps it static.
         if (rarity == PetRarity.EPIC || rarity == PetRarity.LEGENDARY) {
