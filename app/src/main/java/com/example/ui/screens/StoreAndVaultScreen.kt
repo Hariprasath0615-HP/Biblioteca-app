@@ -341,7 +341,7 @@ fun StoreAndVaultScreen(
                         )
                     }
                 } else {
-                    items(ownedEntries, key = { it.key }) { (itemId, qty) ->
+                    items(ownedEntries, key = { it.first }) { (itemId, qty) ->
                         val catalogItem = storeItems.firstOrNull { it.id == itemId }
                         val label = catalogItem?.name ?: itemId.replace('_', ' ').replaceFirstChar { it.uppercase() }
                         val isEgg = itemId.matches(Regex("^egg_(common|uncommon|rare|epic|legendary)$"))
