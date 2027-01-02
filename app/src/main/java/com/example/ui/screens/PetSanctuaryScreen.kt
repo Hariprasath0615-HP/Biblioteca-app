@@ -63,6 +63,7 @@ fun PetSanctuaryScreen(
     var newlyHatchedPet by remember { mutableStateOf<OwnedPet?>(null) }
     var revealAnimationReady by remember { mutableStateOf(false) }
     var knownPetIds by remember { mutableStateOf(pets.map { it.id }.toSet()) }
+    var hasInitializedPetSnapshot by remember { mutableStateOf(pets.isNotEmpty()) }
     val reducedMotion = LocalReducedMotion.current
     val revealScale by animateFloatAsState(
         targetValue = if (revealAnimationReady || reducedMotion) 1f else 0.86f,
@@ -72,6 +73,13 @@ fun PetSanctuaryScreen(
 
     LaunchedEffect(pets.map { it.id }) {
         val currentIds = pets.map { it.id }.toSet()
+        // The first non-empty snapshot may be Firestore's initial load, not a hatch.
+        // Establish a baseline before watching for genuinely newly-created companions.
+        if (!hasInitializedPetSnapshot) {
+            knownPetIds = currentIds
+            hasInitializedPetSnapshot = true
+            return@LaunchedEffect
+        }
         val newPet = pets.firstOrNull { it.id !in knownPetIds && it.giftOrigin != "GOD" && it.id.isNotBlank() }
         knownPetIds = currentIds
         if (newPet != null) {
