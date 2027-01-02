@@ -321,7 +321,7 @@ fun AcademyWorldScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Librarian & Admin Council Desk", style = MaterialTheme.typography.titleMedium)
-                            Text("Verify registrations, issue/return books, manage houses, store & analytics.", style = MaterialTheme.typography.bodySmall)
+                            Text("Verify registrations, issue/return books, manage houses & analytics.", style = MaterialTheme.typography.bodySmall)
                         }
                         Icon(Icons.Filled.ChevronRight, contentDescription = null)
                     }
