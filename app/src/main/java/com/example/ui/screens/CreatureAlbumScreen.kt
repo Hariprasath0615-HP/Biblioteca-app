@@ -30,7 +30,8 @@ import com.example.ui.theme.Parchment
 fun CreatureAlbumScreen(
     ownedPets: List<OwnedPet>,
     favourites: Set<Int>,
-    onToggleFavourite: (Int) -> Unit
+    onToggleFavourite: (Int) -> Unit,
+    defeatedBossIds: Set<String> = emptySet()
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -41,7 +42,7 @@ fun CreatureAlbumScreen(
         if (selectedTab == 0) {
             CreatureSpeciesCatalogue(ownedPets, favourites, onToggleFavourite, modifier = Modifier.weight(1f))
         } else {
-            BossBestiaryCatalogue(modifier = Modifier.weight(1f))
+            BossBestiaryCatalogue(defeatedBossIds = defeatedBossIds, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -202,33 +203,40 @@ private fun CreatureSpeciesCatalogue(
             },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val discovered = species.id in discoveredIds
                     MonsterIllustration(
                         species = species,
                         stage = previewStage,
                         stars = if (previewStage == PetStage.ADULT) 5 else if (previewStage == PetStage.TEEN) 3 else 1,
+                        isSilhouette = !discovered,
                         modifier = Modifier.size(150.dp)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        PetStage.entries.forEach { stage ->
-                            FilterChip(selected = previewStage == stage, onClick = { previewStage = stage }, label = { Text(stage.label) })
-                        }
-                    }
-                    Text(species.description, style = MaterialTheme.typography.bodySmall)
-                    Text("${species.combatRole().label} • PWR ${species.basePower + previewStage.ordinal * 8} • DEF ${species.baseDefence + previewStage.ordinal * 6}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    species.secondaryElement()?.let { secondary ->
-                        Text("Dual affinity: ${element.label} + ${secondary.label}", style = MaterialTheme.typography.labelSmall, color = secondary.color)
-                    }
-                    abilities.forEach { ability ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ability.kind.let { if (it == CreatureAbilityKind.ULTIMATE) MutedGold.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${ability.kind.label} • ${ability.name}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                Text(ability.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (discovered) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            PetStage.entries.forEach { stage ->
+                                FilterChip(selected = previewStage == stage, onClick = { previewStage = stage }, label = { Text(stage.label) })
                             }
                         }
+                        Text(species.description, style = MaterialTheme.typography.bodySmall)
+                        Text("${species.combatRole().label} • PWR ${species.basePower + previewStage.ordinal * 8} • DEF ${species.baseDefence + previewStage.ordinal * 6}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        species.secondaryElement()?.let { secondary ->
+                            Text("Dual affinity: ${element.label} + ${secondary.label}", style = MaterialTheme.typography.labelSmall, color = secondary.color)
+                        }
+                        abilities.forEach { ability ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ability.kind.let { if (it == CreatureAbilityKind.ULTIMATE) MutedGold.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("${ability.kind.label} • ${ability.name}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    Text(ability.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Undiscovered Species", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("This creature's identity, element and abilities are sealed until you hatch and obtain it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -238,17 +246,18 @@ private fun CreatureSpeciesCatalogue(
 }
 
 @Composable
-private fun BossBestiaryCatalogue(modifier: Modifier = Modifier) {
+private fun BossBestiaryCatalogue(defeatedBossIds: Set<String>, modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
     var selectedRealm by remember { mutableStateOf<DungeonRealm?>(null) }
     var selectedTier by remember { mutableStateOf<BossTier?>(null) }
     var detailBoss by remember { mutableStateOf<BossMonster?>(null) }
-    val filteredBosses = remember(query, selectedRealm, selectedTier) {
+    val filteredBosses = remember(query, selectedRealm, selectedTier, defeatedBossIds) {
         BossCatalog.all.filter { boss ->
+            val discovered = boss.id in defeatedBossIds
             (selectedRealm == null || boss.realm == selectedRealm) &&
                 (selectedTier == null || boss.tier == selectedTier) &&
-                (query.isBlank() || boss.name.contains(query.trim(), ignoreCase = true) ||
-                    boss.title.contains(query.trim(), ignoreCase = true) || boss.element.label.contains(query.trim(), ignoreCase = true))
+                (query.isBlank() || (discovered && (boss.name.contains(query.trim(), ignoreCase = true) ||
+                    boss.title.contains(query.trim(), ignoreCase = true) || boss.element.label.contains(query.trim(), ignoreCase = true))))
         }
     }
 
@@ -295,6 +304,7 @@ private fun BossBestiaryCatalogue(modifier: Modifier = Modifier) {
         }
 
         items(filteredBosses, key = { it.id }) { boss ->
+            val discovered = boss.id in defeatedBossIds
             Surface(
                 modifier = Modifier.fillMaxWidth().clickable { detailBoss = boss },
                 shape = RoundedCornerShape(19.dp),
@@ -303,11 +313,11 @@ private fun BossBestiaryCatalogue(modifier: Modifier = Modifier) {
                 tonalElevation = 3.dp
             ) {
                 Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(boss.tier.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = if (boss.tier == BossTier.SOVEREIGN) MutedGold else boss.element.color, fontWeight = FontWeight.ExtraBold)
-                    BossMonsterIllustration(boss, sizeDp = 106.dp)
-                    Text(boss.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(boss.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    Text("${boss.element.symbol} ${boss.element.label}", style = MaterialTheme.typography.labelSmall, color = boss.element.color, fontWeight = FontWeight.Bold)
+                    Text(if (discovered) boss.tier.label.uppercase() else "UNDISCOVERED", style = MaterialTheme.typography.labelSmall, color = if (discovered && boss.tier == BossTier.SOVEREIGN) MutedGold else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.ExtraBold)
+                    BossMonsterIllustration(boss, sizeDp = 106.dp, isSilhouette = !discovered)
+                    Text(if (discovered) boss.name else "Unknown Guardian", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (discovered) boss.title else "Defeat to reveal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(if (discovered) "${boss.element.symbol} ${boss.element.label}" else "???", style = MaterialTheme.typography.labelSmall, color = if (discovered) boss.element.color else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                     Text(boss.realm.title, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
@@ -325,8 +335,8 @@ private fun BossBestiaryCatalogue(modifier: Modifier = Modifier) {
             onDismissRequest = { detailBoss = null },
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(boss.name)
-                    Text(boss.title, style = MaterialTheme.typography.labelMedium, color = boss.element.color)
+                    Text(if (boss.id in defeatedBossIds) boss.name else "Unknown Guardian")
+                    Text(if (boss.id in defeatedBossIds) boss.title else "Defeat this guardian to unlock its Codex entry", style = MaterialTheme.typography.labelMedium, color = if (boss.id in defeatedBossIds) boss.element.color else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             text = {
@@ -335,14 +345,19 @@ private fun BossBestiaryCatalogue(modifier: Modifier = Modifier) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    BossMonsterIllustration(boss, sizeDp = 176.dp)
-                    Text("${boss.realm.title} • ${boss.tier.label}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("${boss.element.symbol} ${boss.element.label}${boss.secondaryElement?.let { " + " + it.label } ?: ""}", style = MaterialTheme.typography.labelMedium, color = boss.element.color)
-                    Text(boss.description, style = MaterialTheme.typography.bodySmall)
-                    Text("HP ${boss.baseHp} • ATK ${boss.baseAttack} • DEF ${boss.baseDefence}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("Weakness: ${boss.weakness.label}", style = MaterialTheme.typography.labelSmall, color = boss.weakness.color)
-                    Text("Signature: ${boss.signatureAbility}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    boss.attacks.forEach { attack -> Text("• $attack", style = MaterialTheme.typography.labelSmall) }
+                    val discovered = boss.id in defeatedBossIds
+                    BossMonsterIllustration(boss, sizeDp = 176.dp, isSilhouette = !discovered)
+                    Text(boss.realm.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    if (discovered) {
+                        Text("${boss.tier.label} • ${boss.element.symbol} ${boss.element.label}${boss.secondaryElement?.let { " + " + it.label } ?: ""}", style = MaterialTheme.typography.labelMedium, color = boss.element.color)
+                        Text(boss.description, style = MaterialTheme.typography.bodySmall)
+                        Text("HP ${boss.baseHp} • ATK ${boss.baseAttack} • DEF ${boss.baseDefence}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text("Weakness: ${boss.weakness.label}", style = MaterialTheme.typography.labelSmall, color = boss.weakness.color)
+                        Text("Signature: ${boss.signatureAbility}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        boss.attacks.forEach { attack -> Text("• $attack", style = MaterialTheme.typography.labelSmall) }
+                    } else {
+                        Text("A shadow moves behind the sealed page. Defeat this boss in Dungeon World to reveal its name, element, lair and abilities.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { detailBoss = null }) { Text("Close") } }
