@@ -67,14 +67,14 @@ fun BossMonsterIllustration(
 
         // Individual silhouette families: horned beast, winged guardian, plated golem, serpent or warden.
         val silhouette = Path().apply {
-            when (boss.artForm % 4) {
-                0 -> {
+            when (boss.artForm % 8) {
+                0 -> { // Broad, horned guardian
                     moveTo(cx - r * 1.05f, cy + r * 0.78f)
                     quadraticTo(cx - r * 1.28f, cy - r * 0.72f, cx, cy - r * 0.92f)
                     quadraticTo(cx + r * 1.28f, cy - r * 0.72f, cx + r * 1.05f, cy + r * 0.78f)
                     quadraticTo(cx, cy + r * 1.3f, cx - r * 1.05f, cy + r * 0.78f)
                 }
-                1 -> {
+                1 -> { // Winged storm beast
                     moveTo(cx - r * 0.98f, cy + r * 0.8f)
                     lineTo(cx - r * 1.55f, cy - r * 0.25f)
                     lineTo(cx - r * 0.52f, cy - r * 0.55f)
@@ -84,7 +84,7 @@ fun BossMonsterIllustration(
                     lineTo(cx + r * 0.98f, cy + r * 0.8f)
                     quadraticTo(cx, cy + r * 1.18f, cx - r * 0.98f, cy + r * 0.8f)
                 }
-                2 -> {
+                2 -> { // Armoured colossus
                     moveTo(cx - r * 1.12f, cy - r * 0.54f)
                     lineTo(cx - r * 0.72f, cy - r * 1.05f)
                     lineTo(cx + r * 0.72f, cy - r * 1.05f)
@@ -93,11 +93,53 @@ fun BossMonsterIllustration(
                     lineTo(cx - r * 0.92f, cy + r * 0.86f)
                     close()
                 }
-                else -> {
+                3 -> { // Serpentine warden
                     moveTo(cx - r * 1.2f, cy - r * 0.35f)
                     quadraticTo(cx - r * 0.65f, cy - r * 1.28f, cx + r * 0.62f, cy - r * 0.75f)
                     quadraticTo(cx + r * 1.55f, cy - r * 0.15f, cx + r * 0.95f, cy + r * 0.9f)
                     quadraticTo(cx, cy + r * 1.28f, cx - r * 1.2f, cy - r * 0.35f)
+                }
+                4 -> { // Four-legged plated predator
+                    moveTo(cx - r * 0.88f, cy - r * 0.42f)
+                    quadraticTo(cx - r * 0.4f, cy - r * 1.08f, cx + r * 0.52f, cy - r * 0.72f)
+                    lineTo(cx + r * 1.02f, cy - r * 0.12f)
+                    lineTo(cx + r * 1.35f, cy + r * 0.65f)
+                    lineTo(cx + r * 0.78f, cy + r * 0.48f)
+                    lineTo(cx + r * 0.62f, cy + r * 1.04f)
+                    lineTo(cx + r * 0.08f, cy + r * 0.62f)
+                    lineTo(cx - r * 0.55f, cy + r * 1.02f)
+                    lineTo(cx - r * 0.68f, cy + r * 0.48f)
+                    lineTo(cx - r * 1.3f, cy + r * 0.62f)
+                    close()
+                }
+                5 -> { // Manta-like deep-current guardian
+                    moveTo(cx, cy - r * 0.95f)
+                    quadraticTo(cx + r * 0.52f, cy - r * 0.18f, cx + r * 1.62f, cy - r * 0.66f)
+                    quadraticTo(cx + r * 1.25f, cy + r * 0.54f, cx + r * 0.44f, cy + r * 0.52f)
+                    lineTo(cx, cy + r * 1.18f)
+                    lineTo(cx - r * 0.44f, cy + r * 0.52f)
+                    quadraticTo(cx - r * 1.25f, cy + r * 0.54f, cx - r * 1.62f, cy - r * 0.66f)
+                    quadraticTo(cx - r * 0.52f, cy - r * 0.18f, cx, cy - r * 0.95f)
+                }
+                6 -> { // Segmented crystal insect
+                    moveTo(cx - r * 0.9f, cy - r * 0.6f)
+                    quadraticTo(cx, cy - r * 1.35f, cx + r * 0.9f, cy - r * 0.6f)
+                    lineTo(cx + r * 0.66f, cy + r * 0.2f)
+                    lineTo(cx + r * 0.42f, cy + r * 1.05f)
+                    lineTo(cx, cy + r * 0.7f)
+                    lineTo(cx - r * 0.42f, cy + r * 1.05f)
+                    lineTo(cx - r * 0.66f, cy + r * 0.2f)
+                    close()
+                }
+                else -> { // Crowned bloom / arcane flower beast
+                    moveTo(cx, cy - r * 1.28f)
+                    quadraticTo(cx + r * 0.28f, cy - r * 0.72f, cx + r * 0.98f, cy - r * 0.88f)
+                    quadraticTo(cx + r * 0.72f, cy - r * 0.22f, cx + r * 1.22f, cy + r * 0.18f)
+                    quadraticTo(cx + r * 0.55f, cy + r * 0.28f, cx + r * 0.62f, cy + r * 1.02f)
+                    quadraticTo(cx, cy + r * 0.65f, cx - r * 0.62f, cy + r * 1.02f)
+                    quadraticTo(cx - r * 0.55f, cy + r * 0.28f, cx - r * 1.22f, cy + r * 0.18f)
+                    quadraticTo(cx - r * 0.72f, cy - r * 0.22f, cx - r * 0.98f, cy - r * 0.88f)
+                    quadraticTo(cx - r * 0.28f, cy - r * 0.72f, cx, cy - r * 1.28f)
                 }
             }
             close()
@@ -107,7 +149,7 @@ fun BossMonsterIllustration(
 
         // Horns, fins and crest fragments change with the boss seed.
         val horns = Path().apply {
-            val spread = 0.72f + (boss.artForm % 3) * 0.12f
+            val spread = 0.62f + (boss.artForm % 4) * 0.16f
             moveTo(cx - r * 0.5f, cy - r * 0.55f)
             quadraticTo(cx - r * spread, cy - r * 1.8f, cx - r * 1.03f, cy - r * 1.05f)
             lineTo(cx - r * 0.2f, cy - r * 0.55f)
