@@ -265,88 +265,126 @@ class BiblioticaRepository(
         }
     }
 
+
     suspend fun registerNewUser(
         displayName: String,
         department: String,
         collegeId: String
     ): Result<String> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val email = auth.currentUser?.email ?: ""
+        val currentUser = auth.currentUser
+            ?: return Result.failure(IllegalStateException("Not signed in."))
+
+        val uid = currentUser.uid
+        val email = currentUser.email.orEmpty()
         val isGodOwner = isVerifiedGodSession()
         val safeRole = if (isGodOwner) UserRole.ADMIN else UserRole.STUDENT
-        val generatedAppUid = generateUniqueAppUid(uid)
-        val path = "users/$uid"
-        return try {
-            val initialHouse = if (isGodOwner) "embercrest" else ""
-            val initialStatus = if (isGodOwner) ApprovalStatus.APPROVED.name else ApprovalStatus.PENDING.name
-            val userPayload = mapOf(
-                "authUid" to uid,
-                "appUid" to generatedAppUid,
-                "email" to email,
-                "displayName" to displayName.trim().take(80).ifBlank { "Academy Scholar" },
-                "department" to department.trim().take(80).ifBlank { "Arcane Literature" },
-                "collegeId" to collegeId.trim().take(40).ifBlank { "BIB-${(1000..9999).random()}" },
-                "role" to safeRole.name,
-                "approvalStatus" to initialStatus,
-                "houseId" to initialHouse,
-                "housePoints" to 0L,
-                "goldCoins" to if (isGodOwner) 120L else 0L,
-                "silverCoins" to if (isGodOwner) 250L else 0L,
-                "gems" to emptyMap<String, Long>(),
-                "inventory" to mapOf("food_normal" to 2L),
-                "activeBorrowCount" to 0L,
-                "completedBorrowCycles" to 0L,
-                "consecOnTimeReturns" to 0L,
-                "fineDueInr" to 0L,
-                "finePaidInr" to 0L,
-                "hasInitialEgg" to isGodOwner,
-                "eggHatched" to false,
-                "eggTapCount" to 0L,
-                "dailyEggTapCount" to 0L,
-                "eggTapDays" to 0L,
-                "lastEggTapDay" to "",
-                "eggReadingDays" to 0L,
-                "lastReadingDay" to "",
-                "dailyStreak" to 0L,
-                "lastDailyClaimDay" to "",
-                "sparringWins" to 0L,
-                "sparringLosses" to 0L,
-                "sparringRating" to 1000L,
-                "dailySparCount" to 0L,
-                "lastSparDay" to "",
-                "dungeonVictories" to 0L,
-                "avatarId" to "scholar_owl",
-                "avatarFrame" to "frame_lavender",
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            val publicPayload = mapOf(
-                "authUid" to uid,
-                "appUid" to generatedAppUid,
-                "displayName" to displayName.trim().take(80).ifBlank { "Academy Scholar" },
-                "department" to department.trim().take(80).ifBlank { "Arcane Literature" },
-                "role" to safeRole.name,
-                "approvalStatus" to initialStatus,
-                "houseId" to initialHouse,
-                "housePoints" to 0L,
-                "sparringWins" to 0L,
-                "sparringRating" to 1000L,
-                "dungeonVictories" to 0L,
-                "activePetName" to "",
-                "activeCreatureId" to 0L,
-                "activePetStage" to PetStage.BABY.name,
-                "activePetStars" to 1L,
-                "activePetPower" to 10L,
-                "activePetDefence" to 10L,
-                "avatarFrame" to "frame_lavender",
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            val batch = db.batch()
-            batch.set(db.collection("users").document(uid), userPayload)
-            batch.set(db.collection("academy_profiles").document(uid), publicPayload)
-            batch.commit().await()
+        val initialHouse = if (isGodOwner) "embercrest" else ""
+        val initialStatus = if (isGodOwner) {
+            ApprovalStatus.APPROVED.name
+        } else {
+            ApprovalStatus.PENDING.name
+        }
 
-            if (isGodOwner) {
+        val cleanName = displayName.trim().take(80).ifBlank { "Academy Scholar" }
+        val cleanDepartment = department.trim().take(80).ifBlank { "Arcane Literature" }
+        val cleanCollegeId = collegeId.trim().take(40).ifBlank { "BIB-${Random.nextInt(1000, 10000)}" }
+        val appUid = generateUniqueAppUid(uid)
+
+        val userRef = db.collection("users").document(uid)
+        val academyRef = db.collection("academy_profiles").document(uid)
+
+        return try {
+            val result = db.runTransaction { transaction ->
+                val userSnapshot = transaction.get(userRef)
+                val academySnapshot = transaction.get(academyRef)
+
+                // Registration must never overwrite an existing account or its progress.
+                if (userSnapshot.exists()) {
+                    val existingAppUid = userSnapshot.getString("appUid")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: throw IllegalStateException(
+                            "Your account already exists but its Bibliotica ID is missing. Please contact an administrator."
+                        )
+                    existingAppUid to false
+                } else {
+                    if (academySnapshot.exists()) {
+                        throw IllegalStateException(
+                            "An academy profile already exists for this account. Please contact an administrator."
+                        )
+                    }
+
+                    val userPayload = mapOf(
+                        "authUid" to uid,
+                        "appUid" to appUid,
+                        "email" to email,
+                        "displayName" to cleanName,
+                        "department" to cleanDepartment,
+                        "collegeId" to cleanCollegeId,
+                        "role" to safeRole.name,
+                        "approvalStatus" to initialStatus,
+                        "houseId" to initialHouse,
+                        "housePoints" to 0L,
+                        "goldCoins" to if (isGodOwner) 120L else 0L,
+                        "silverCoins" to if (isGodOwner) 250L else 0L,
+                        "gems" to emptyMap<String, Long>(),
+                        "inventory" to mapOf("food_normal" to 2L),
+                        "activeBorrowCount" to 0L,
+                        "completedBorrowCycles" to 0L,
+                        "consecOnTimeReturns" to 0L,
+                        "fineDueInr" to 0L,
+                        "finePaidInr" to 0L,
+                        "hasInitialEgg" to isGodOwner,
+                        "eggHatched" to false,
+                        "eggTapCount" to 0L,
+                        "dailyEggTapCount" to 0L,
+                        "eggTapDays" to 0L,
+                        "lastEggTapDay" to "",
+                        "eggReadingDays" to 0L,
+                        "lastReadingDay" to "",
+                        "dailyStreak" to 0L,
+                        "lastDailyClaimDay" to "",
+                        "sparringWins" to 0L,
+                        "sparringLosses" to 0L,
+                        "sparringRating" to 1000L,
+                        "dailySparCount" to 0L,
+                        "lastSparDay" to "",
+                        "dungeonVictories" to 0L,
+                        "avatarId" to "scholar_owl",
+                        "avatarFrame" to "frame_lavender",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+
+                    val publicPayload = mapOf(
+                        "authUid" to uid,
+                        "appUid" to appUid,
+                        "displayName" to cleanName,
+                        "department" to cleanDepartment,
+                        "role" to safeRole.name,
+                        "approvalStatus" to initialStatus,
+                        "houseId" to initialHouse,
+                        "housePoints" to 0L,
+                        "sparringWins" to 0L,
+                        "sparringRating" to 1000L,
+                        "dungeonVictories" to 0L,
+                        "activePetName" to "",
+                        "activeCreatureId" to 0L,
+                        "activePetStage" to PetStage.BABY.name,
+                        "activePetStars" to 1L,
+                        "activePetPower" to 10L,
+                        "activePetDefence" to 10L,
+                        "avatarFrame" to "frame_lavender",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+
+                    transaction.set(userRef, userPayload)
+                    transaction.set(academyRef, publicPayload)
+                    appUid to true
+                }
+            }.await()
+
+            val (resolvedAppUid, wasCreated) = result
+            if (wasCreated && isGodOwner) {
                 seedAcademyCatalogIfNeeded()
                 sendInboxMessage(
                     targetUid = uid,
@@ -357,11 +395,11 @@ class BiblioticaRepository(
                     body = "Your Magical Monster Egg awaits in the Pet Sanctuary. Tap it up to 20 times a day until 140 taps to hatch!"
                 )
             }
-            Result.success(generatedAppUid)
+            Result.success(resolvedAppUid)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
+            handleFirestoreError(e, OperationType.CREATE, "users/$uid")
             Result.failure(e)
         }
     }
@@ -397,22 +435,31 @@ class BiblioticaRepository(
         }
     }
 
-    private fun generateUniqueAppUid(authUid: String): String {
-        val hash = authUid.hashCode().let { if (it < 0) -it else it }
-        val suffix = ((hash % 899999) + 100000).toString()
-        val rand = Random.nextInt(10, 99)
-        return "BIB-$suffix$rand"
-    }
+
+    // Firebase Authentication UIDs are unique within this Firebase project.
+    // Keeping the complete UID avoids collisions from shortened hashes/random suffixes.
+    private fun generateUniqueAppUid(authUid: String): String =
+        "BIB-${authUid.trim()}"
+
 
     suspend fun seedAcademyCatalogIfNeeded(): Result<Unit> {
         return try {
-            val housesSnap = db.collection("houses").limit(1).get().await()
-            if (housesSnap.isEmpty) {
+            // Check each collection independently. A partially seeded database must
+            // not leave the remaining catalogue collections permanently empty.
+            val housesEmpty = db.collection("houses").limit(1).get().await().isEmpty
+            val booksEmpty = db.collection("books").limit(1).get().await().isEmpty
+            val storeEmpty = db.collection("store_items").limit(1).get().await().isEmpty
+            val assignmentsEmpty = db.collection("assignments").limit(1).get().await().isEmpty
+            val eventsEmpty = db.collection("calendar_events").limit(1).get().await().isEmpty
+            val configRef = db.collection("app_config").document("global")
+            val configMissing = !configRef.get().await().exists()
+
+            if (housesEmpty || booksEmpty || storeEmpty || assignmentsEmpty || eventsEmpty || configMissing) {
                 val batch = db.batch()
-                BiblioticaSeedData.defaultHouses.forEach { h ->
-                    batch.set(
-                        db.collection("houses").document(h.id),
-                        mapOf(
+
+                if (housesEmpty) {
+                    BiblioticaSeedData.defaultHouses.forEach { h ->
+                        batch.set(db.collection("houses").document(h.id), mapOf(
                             "name" to h.name,
                             "motto" to h.motto,
                             "description" to h.description,
@@ -423,13 +470,13 @@ class BiblioticaRepository(
                             "monthlyPoints" to h.monthlyPoints,
                             "memberCount" to h.memberCount,
                             "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                        ))
+                    }
                 }
-                BiblioticaSeedData.defaultBooks.forEach { b ->
-                    batch.set(
-                        db.collection("books").document(b.id),
-                        mapOf(
+
+                if (booksEmpty) {
+                    BiblioticaSeedData.defaultBooks.forEach { b ->
+                        batch.set(db.collection("books").document(b.id), mapOf(
                             "title" to b.title,
                             "author" to b.author,
                             "isbn" to b.isbn,
@@ -449,75 +496,75 @@ class BiblioticaRepository(
                             "borrowedCopies" to b.borrowedCopies,
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                        ))
+                    }
                 }
-                BiblioticaSeedData.defaultStoreItems.forEach { s ->
-                    batch.set(
-                        db.collection("store_items").document(s.id),
-                        mapOf(
-                            "name" to s.name,
-                            "category" to s.category,
-                            "description" to s.description,
-                            "rarity" to s.rarity,
-                            "goldCost" to s.goldCost,
-                            "silverCost" to s.silverCost,
-                            "gemType" to s.gemType,
-                            "gemCost" to s.gemCost,
-                            "stock" to s.stock,
-                            "effectType" to s.effectType,
-                            "effectValue" to s.effectValue,
-                            "enabled" to s.enabled,
+
+                if (storeEmpty) {
+                    BiblioticaSeedData.defaultStoreItems.forEach { item ->
+                        batch.set(db.collection("store_items").document(item.id), mapOf(
+                            "name" to item.name,
+                            "category" to item.category,
+                            "description" to item.description,
+                            "rarity" to item.rarity,
+                            "goldCost" to item.goldCost,
+                            "silverCost" to item.silverCost,
+                            "gemType" to item.gemType,
+                            "gemCost" to item.gemCost,
+                            "stock" to item.stock,
+                            "effectType" to item.effectType,
+                            "effectValue" to item.effectValue,
+                            "enabled" to item.enabled,
                             "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                        ))
+                    }
                 }
-                BiblioticaSeedData.defaultAssignments.forEach { a ->
-                    batch.set(
-                        db.collection("assignments").document(a.id),
-                        mapOf(
-                            "title" to a.title,
-                            "description" to a.description,
-                            "assignmentType" to a.assignmentType,
-                            "houseId" to a.houseId,
-                            "pointsReward" to a.pointsReward,
-                            "dueDateLabel" to a.dueDateLabel,
-                            "active" to a.active,
+
+                if (assignmentsEmpty) {
+                    BiblioticaSeedData.defaultAssignments.forEach { assignment ->
+                        batch.set(db.collection("assignments").document(assignment.id), mapOf(
+                            "title" to assignment.title,
+                            "description" to assignment.description,
+                            "assignmentType" to assignment.assignmentType,
+                            "houseId" to assignment.houseId,
+                            "pointsReward" to assignment.pointsReward,
+                            "dueDateLabel" to assignment.dueDateLabel,
+                            "active" to assignment.active,
                             "createdAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                        ))
+                    }
                 }
-                BiblioticaSeedData.defaultEvents.forEach { ev ->
-                    batch.set(
-                        db.collection("calendar_events").document(ev.id),
-                        mapOf(
-                            "title" to ev.title,
-                            "description" to ev.description,
-                            "category" to ev.category,
-                            "dateIso" to ev.dateIso,
-                            "timeLabel" to ev.timeLabel,
+
+                if (eventsEmpty) {
+                    BiblioticaSeedData.defaultEvents.forEach { event ->
+                        batch.set(db.collection("calendar_events").document(event.id), mapOf(
+                            "title" to event.title,
+                            "description" to event.description,
+                            "category" to event.category,
+                            "dateIso" to event.dateIso,
+                            "timeLabel" to event.timeLabel,
                             "createdAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                        ))
+                    }
                 }
-                val cfg = AppConfig()
-                batch.set(
-                    db.collection("app_config").document("global"),
-                    mapOf(
-                        "maxActiveBorrows" to cfg.maxActiveBorrows,
-                        "borrowDays" to cfg.borrowDays,
-                        "finePerDayInr" to cfg.finePerDayInr,
-                        "babyToTeenXp" to cfg.babyToTeenXp,
-                        "teenToAdultXp" to cfg.teenToAdultXp,
-                        "dailySparLimit" to cfg.dailySparLimit,
-                        "pointsBorrow" to cfg.pointsBorrow,
-                        "pointsOnTimeReturn" to cfg.pointsOnTimeReturn,
-                        "pointsCompletedCycle" to cfg.pointsCompletedCycle,
-                        "pointsReadingVerified" to cfg.pointsReadingVerified,
-                        "pointsFiveStreak" to cfg.pointsFiveStreak,
+
+                if (configMissing) {
+                    val config = AppConfig()
+                    batch.set(configRef, mapOf(
+                        "maxActiveBorrows" to config.maxActiveBorrows,
+                        "borrowDays" to config.borrowDays,
+                        "finePerDayInr" to config.finePerDayInr,
+                        "babyToTeenXp" to config.babyToTeenXp,
+                        "teenToAdultXp" to config.teenToAdultXp,
+                        "dailySparLimit" to config.dailySparLimit,
+                        "pointsBorrow" to config.pointsBorrow,
+                        "pointsOnTimeReturn" to config.pointsOnTimeReturn,
+                        "pointsCompletedCycle" to config.pointsCompletedCycle,
+                        "pointsReadingVerified" to config.pointsReadingVerified,
+                        "pointsFiveStreak" to config.pointsFiveStreak,
                         "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
+                    ))
+                }
                 batch.commit().await()
             }
             Result.success(Unit)
@@ -785,52 +832,74 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
 }
 
 
+
     suspend fun logVerifiedReadingSession(user: UserAccount, activePet: OwnedPet?): Result<String> {
         val uid = requireUserId()
         val today = todayIso()
-
-        if (user.lastReadingDay == today) {
-            return Result.failure(
-                IllegalStateException("You have already recorded your reading session today!")
-            )
+        val userRef = db.collection("users").document(uid)
+        val petRef = activePet?.let {
+            userRef.collection("pets").document(it.id)
         }
 
-        val newReadDays = user.eggReadingDays + 1L
-
         return try {
-            val batch = db.batch()
-            batch.update(
-                db.collection("users").document(uid),
-                mapOf(
-                    "eggReadingDays" to newReadDays,
-                    "lastReadingDay" to today,
-                    "housePoints" to FieldValue.increment(20L),
-                    "silverCoins" to FieldValue.increment(15L),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            if (user.houseId.isNotBlank()) {
-                batch.update(
-                    db.collection("houses").document(user.houseId),
+            val message = db.runTransaction { transaction ->
+                val userSnapshot = transaction.get(userRef)
+                if (!userSnapshot.exists()) {
+                    throw IllegalStateException("User account not found.")
+                }
+
+                val freshHouseId = userSnapshot.getString("houseId").orEmpty()
+                val freshHouseRef = freshHouseId.takeIf { it.isNotBlank() }
+                    ?.let { db.collection("houses").document(it) }
+                val houseSnapshot = freshHouseRef?.let { transaction.get(it) }
+                val petSnapshot = petRef?.let { transaction.get(it) }
+
+                val lastReadingDay = userSnapshot.getString("lastReadingDay").orEmpty()
+                if (lastReadingDay == today) {
+                    throw IllegalStateException("You have already recorded your reading session today!")
+                }
+
+                val freshPet = if (petSnapshot?.exists() == true) {
+                    petSnapshot.toObject(OwnedPet::class.java)?.copy(id = activePet!!.id)
+                } else null
+
+                transaction.update(
+                    userRef,
                     mapOf(
-                        "totalPoints" to FieldValue.increment(20L),
-                        "weeklyPoints" to FieldValue.increment(20L),
-                        "monthlyPoints" to FieldValue.increment(20L),
+                        "eggReadingDays" to FieldValue.increment(1L),
+                        "lastReadingDay" to today,
+                        "housePoints" to FieldValue.increment(20L),
+                        "silverCoins" to FieldValue.increment(15L),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
-            }
-            if (activePet != null && activePet.hp > 0) {
-                val newHp = min(100L, activePet.hp + 10L)
-                val newXp = activePet.xp + 25L
-                val updated = computeProgression(activePet, newXp, newHp, activePet.energy)
-                batch.update(
-                    db.collection("users").document(uid).collection("pets").document(activePet.id),
-                    updated
-                )
-            }
-            batch.commit().await()
-            Result.success("Reading session verified! +20 House Points, +15 Silver, +10 Pet HP & +25 XP.")
+
+                if (freshHouseRef != null && houseSnapshot?.exists() == true) {
+                    transaction.update(
+                        freshHouseRef,
+                        mapOf(
+                            "totalPoints" to FieldValue.increment(20L),
+                            "weeklyPoints" to FieldValue.increment(20L),
+                            "monthlyPoints" to FieldValue.increment(20L),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+
+                if (freshPet != null && freshPet.activeCompanion && freshPet.hp > 0L) {
+                    val updatedPet = computeProgression(
+                        freshPet,
+                        freshPet.xp + 25L,
+                        min(100L, freshPet.hp + 10L),
+                        freshPet.energy
+                    )
+                    transaction.update(petRef!!, updatedPet)
+                }
+
+                "Reading session recorded! +20 House Points, +15 Silver, +10 Pet HP & +25 XP."
+            }.await()
+
+            Result.success(message)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -839,7 +908,6 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
         }
     }
 
-    
 suspend fun hatchInitialEgg(
     user: UserAccount,
     speciesId: Int,
@@ -969,32 +1037,48 @@ suspend fun hatchInitialEgg(
 }
 
 
+
     suspend fun switchActivePet(allPets: List<OwnedPet>, targetPet: OwnedPet): Result<Unit> {
         val uid = requireUserId()
+        val userRef = db.collection("users").document(uid)
+        val academyRef = db.collection("academy_profiles").document(uid)
         return try {
-            val batch = db.batch()
-            allPets.forEach { pet ->
-                val isTarget = pet.id == targetPet.id
-                if (pet.activeCompanion != isTarget) {
-                    batch.update(
-                        db.collection("users").document(uid).collection("pets").document(pet.id),
-                        mapOf("activeCompanion" to isTarget, "updatedAt" to FieldValue.serverTimestamp())
-                    )
+            db.runTransaction { transaction ->
+                val targetRef = userRef.collection("pets").document(targetPet.id)
+                val targetSnapshot = transaction.get(targetRef)
+                val petRefs = (allPets.map { it.id } + targetPet.id).distinct()
+                    .map { userRef.collection("pets").document(it) }
+                val petSnapshots = petRefs.map { ref -> ref to transaction.get(ref) }
+                transaction.get(academyRef)
+
+                if (!targetSnapshot.exists()) {
+                    throw IllegalStateException("That creature does not belong to your account.")
                 }
-            }
-            batch.update(
-                db.collection("academy_profiles").document(uid),
-                mapOf(
-                    "activePetName" to targetPet.nickname,
-                    "activeCreatureId" to targetPet.creatureId,
-                    "activePetStage" to targetPet.stage,
-                    "activePetStars" to targetPet.stars,
-                    "activePetPower" to targetPet.power,
-                    "activePetDefence" to targetPet.defence,
+                val freshTarget = targetSnapshot.toObject(OwnedPet::class.java)
+                    ?: throw IllegalStateException("Unable to load the selected creature.")
+
+                petSnapshots.forEach { (ref, snapshot) ->
+                    if (snapshot.exists()) {
+                        val shouldBeActive = ref.id == targetPet.id
+                        if ((snapshot.getBoolean("activeCompanion") ?: false) != shouldBeActive) {
+                            transaction.update(ref, mapOf(
+                                "activeCompanion" to shouldBeActive,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            ))
+                        }
+                    }
+                }
+                transaction.set(academyRef, mapOf(
+                    "activePetName" to freshTarget.nickname,
+                    "activeCreatureId" to freshTarget.creatureId,
+                    "activePetStage" to freshTarget.stage,
+                    "activePetStars" to freshTarget.stars,
+                    "activePetPower" to freshTarget.power,
+                    "activePetDefence" to freshTarget.defence,
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-            batch.commit().await()
+                ), com.google.firebase.firestore.SetOptions.merge())
+                true
+            }.await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1004,23 +1088,32 @@ suspend fun hatchInitialEgg(
         }
     }
 
+
     suspend fun renamePet(pet: OwnedPet, newName: String): Result<Unit> {
         val uid = requireUserId()
         val clean = newName.trim().take(40)
-        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Name cannot be empty"))
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Name cannot be empty."))
+
+        val petRef = db.collection("users").document(uid).collection("pets").document(pet.id)
+        val academyRef = db.collection("academy_profiles").document(uid)
         return try {
-            val batch = db.batch()
-            batch.update(
-                db.collection("users").document(uid).collection("pets").document(pet.id),
-                mapOf("nickname" to clean, "updatedAt" to FieldValue.serverTimestamp())
-            )
-            if (pet.activeCompanion) {
-                batch.update(
-                    db.collection("academy_profiles").document(uid),
-                    mapOf("activePetName" to clean, "updatedAt" to FieldValue.serverTimestamp())
-                )
-            }
-            batch.commit().await()
+            db.runTransaction { transaction ->
+                val petSnapshot = transaction.get(petRef)
+                val academySnapshot = transaction.get(academyRef)
+                if (!petSnapshot.exists()) throw IllegalStateException("This creature is not in your collection.")
+                val isActive = petSnapshot.getBoolean("activeCompanion") ?: false
+                transaction.update(petRef, mapOf(
+                    "nickname" to clean,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+                if (isActive && academySnapshot.exists()) {
+                    transaction.update(academyRef, mapOf(
+                        "activePetName" to clean,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                }
+                true
+            }.await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1030,115 +1123,128 @@ suspend fun hatchInitialEgg(
         }
     }
 
+
     suspend fun useConsumableOnPet(user: UserAccount, pet: OwnedPet, itemId: String): Result<String> {
         val uid = requireUserId()
-        val ownedQty = user.inventory[itemId] ?: 0L
-        if (ownedQty <= 0L) return Result.failure(IllegalStateException("You don't have any left in your vault!"))
-        if (pet.hp <= 0L && itemId != "antidote_elixir") {
-            return Result.failure(IllegalStateException("Pet is in Zombie condition! Use a Phoenix Tear Antidote with a recent book issuance & reading session to restore 50 HP."))
-        }
-
-        val newInv = user.inventory.toMutableMap()
-        if (ownedQty <= 1L) newInv.remove(itemId) else newInv[itemId] = ownedQty - 1L
-
-        var newHp = pet.hp
-        var newEnergy = pet.energy
-        var newXp = pet.xp
-        var newPower = pet.power
-        var newDef = pet.defence
-        var msg = ""
-
-        when (itemId) {
-            "food_normal" -> {
-                newHp = min(100L, pet.hp + 10L)
-                newEnergy = min(100L, pet.energy + 10L)
-                msg = "${pet.nickname} munched Starberry Biscuits! +10 HP & +10 Energy."
-            }
-            "food_premium" -> {
-                newHp = min(100L, pet.hp + 20L)
-                newEnergy = min(100L, pet.energy + 25L)
-                msg = "${pet.nickname} loved the Golden Honey Feast! +20 HP & +25 Energy."
-            }
-            "potion_healing" -> {
-                newHp = min(100L, pet.hp + 30L)
-                msg = "Rosewater Potion healed ${pet.nickname} (+30 HP)!"
-            }
-            "potion_energy" -> {
-                newEnergy = min(100L, pet.energy + 40L)
-                msg = "Aether Dew refreshed ${pet.nickname} (+40 Energy)!"
-            }
-            "potion_growth", "creature_token" -> {
-                val gain = if (itemId == "creature_token") 100L else 60L
-                newXp += gain
-                msg = "${pet.nickname} absorbed +$gain XP!"
-            }
-            "potion_power" -> {
-                newPower += 4L
-                msg = "${pet.nickname}'s Power permanently rose by +4!"
-            }
-            "potion_defence" -> {
-                newDef += 4L
-                msg = "${pet.nickname}'s Defence permanently rose by +4!"
-            }
-            "potion_dungeon" -> {
-                newHp = min(100L, pet.hp + 50L)
-                newEnergy = min(100L, pet.energy + 50L)
-                msg = "Dungeon Tonic restored ${pet.nickname} (+50 HP & Energy)!"
-            }
-            "antidote_elixir" -> {
-                if (pet.hp > 0L) {
-                    newHp = min(100L, pet.hp + 50L)
-                    msg = "Antidote purified ${pet.nickname} (+50 HP)!"
-                } else {
-                    if (user.lastBookIssuedAt == null || user.lastReadingDay.isBlank()) {
-                        return Result.failure(IllegalStateException("Zombie recovery requires a physical book issuance AND a verified reading session before consuming Antidote."))
-                    }
-                    newHp = 50L
-                    newEnergy = 60L
-                    msg = "${pet.nickname} recovered from Zombie state to 50 HP!"
-                }
-            }
-            "accessory_crown" -> {
-                newPower += 2L
-                newDef += 2L
-                msg = "${pet.nickname} equipped the Velvet Scholar Ribbon (+2 PWR, +2 DEF)!"
-            }
-            else -> return Result.failure(IllegalArgumentException("Item cannot be applied to pet directly."))
-        }
+        val userRef = db.collection("users").document(uid)
+        val petRef = userRef.collection("pets").document(pet.id)
+        val academyRef = db.collection("academy_profiles").document(uid)
 
         return try {
-            val petUpdates = computeProgression(
-                pet.copy(power = newPower, defence = newDef),
-                newXp,
-                newHp,
-                newEnergy
-            ).toMutableMap()
-            if (itemId == "accessory_crown") {
-                petUpdates["accessoryId"] = "accessory_crown"
-            }
-            val batch = db.batch()
-            batch.update(
-                db.collection("users").document(uid),
-                mapOf("inventory" to newInv, "updatedAt" to FieldValue.serverTimestamp())
-            )
-            batch.update(
-                db.collection("users").document(uid).collection("pets").document(pet.id),
-                petUpdates
-            )
-            if (pet.activeCompanion) {
-                batch.update(
-                    db.collection("academy_profiles").document(uid),
-                    mapOf(
-                        "activePetStage" to (petUpdates["stage"] ?: pet.stage),
-                        "activePetStars" to (petUpdates["stars"] ?: pet.stars),
-                        "activePetPower" to (petUpdates["power"] ?: pet.power),
-                        "activePetDefence" to (petUpdates["defence"] ?: pet.defence),
+            val message = db.runTransaction { transaction ->
+                val userSnapshot = transaction.get(userRef)
+                val petSnapshot = transaction.get(petRef)
+                val academySnapshot = transaction.get(academyRef)
+
+                if (!userSnapshot.exists()) throw IllegalStateException("User account not found.")
+                if (!petSnapshot.exists()) throw IllegalStateException("This creature is not in your collection.")
+
+                val freshUser = userSnapshot.toObject(UserAccount::class.java)
+                    ?: throw IllegalStateException("Unable to load your account.")
+                val freshPet = petSnapshot.toObject(OwnedPet::class.java)?.copy(id = pet.id)
+                    ?: throw IllegalStateException("Unable to load this creature.")
+
+                val ownedQty = freshUser.inventory[itemId] ?: 0L
+                if (ownedQty <= 0L) throw IllegalStateException("You don't have any left in your vault!")
+                if (freshPet.hp <= 0L && itemId != "antidote_elixir") {
+                    throw IllegalStateException("Pet is in Zombie condition! Use a Phoenix Tear Antidote with a recent book issuance and reading session to restore 50 HP.")
+                }
+
+                var newHp = freshPet.hp
+                var newEnergy = freshPet.energy
+                var newXp = freshPet.xp
+                var newPower = freshPet.power
+                var newDef = freshPet.defence
+                val messageText: String
+
+                when (itemId) {
+                    "food_normal" -> {
+                        newHp = min(100L, freshPet.hp + 10L)
+                        newEnergy = min(100L, freshPet.energy + 10L)
+                        messageText = "${freshPet.nickname} munched Starberry Biscuits! +10 HP & +10 Energy."
+                    }
+                    "food_premium" -> {
+                        newHp = min(100L, freshPet.hp + 20L)
+                        newEnergy = min(100L, freshPet.energy + 25L)
+                        messageText = "${freshPet.nickname} loved the Golden Honey Feast! +20 HP & +25 Energy."
+                    }
+                    "potion_healing" -> {
+                        newHp = min(100L, freshPet.hp + 30L)
+                        messageText = "Rosewater Potion healed ${freshPet.nickname} (+30 HP)!"
+                    }
+                    "potion_energy" -> {
+                        newEnergy = min(100L, freshPet.energy + 40L)
+                        messageText = "Aether Dew refreshed ${freshPet.nickname} (+40 Energy)!"
+                    }
+                    "potion_growth", "creature_token" -> {
+                        val gain = if (itemId == "creature_token") 100L else 60L
+                        newXp += gain
+                        messageText = "${freshPet.nickname} absorbed +$gain XP!"
+                    }
+                    "potion_power" -> {
+                        newPower += 4L
+                        messageText = "${freshPet.nickname}'s Power permanently rose by +4!"
+                    }
+                    "potion_defence" -> {
+                        newDef += 4L
+                        messageText = "${freshPet.nickname}'s Defence permanently rose by +4!"
+                    }
+                    "potion_dungeon" -> {
+                        newHp = min(100L, freshPet.hp + 50L)
+                        newEnergy = min(100L, freshPet.energy + 50L)
+                        messageText = "Dungeon Tonic restored ${freshPet.nickname} (+50 HP & Energy)!"
+                    }
+                    "antidote_elixir" -> {
+                        if (freshPet.hp > 0L) {
+                            newHp = min(100L, freshPet.hp + 50L)
+                            messageText = "Antidote purified ${freshPet.nickname} (+50 HP)!"
+                        } else {
+                            if (freshUser.lastBookIssuedAt == null || freshUser.lastReadingDay.isBlank()) {
+                                throw IllegalStateException("Zombie recovery requires a physical book issuance and a verified reading session before consuming Antidote.")
+                            }
+                            newHp = 50L
+                            newEnergy = 60L
+                            messageText = "${freshPet.nickname} recovered from Zombie state to 50 HP!"
+                        }
+                    }
+                    "accessory_crown" -> {
+                        newPower += 2L
+                        newDef += 2L
+                        messageText = "${freshPet.nickname} equipped the Velvet Scholar Ribbon (+2 PWR, +2 DEF)!"
+                    }
+                    else -> throw IllegalArgumentException("Item cannot be applied to a pet directly.")
+                }
+
+                val newInventory = freshUser.inventory.toMutableMap()
+                if (ownedQty <= 1L) newInventory.remove(itemId) else newInventory[itemId] = ownedQty - 1L
+
+                val petUpdates = computeProgression(
+                    freshPet.copy(power = newPower, defence = newDef),
+                    newXp,
+                    newHp,
+                    newEnergy
+                ).toMutableMap()
+                if (itemId == "accessory_crown") petUpdates["accessoryId"] = "accessory_crown"
+
+                transaction.update(userRef, mapOf(
+                    "inventory" to newInventory,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+                transaction.update(petRef, petUpdates)
+
+                val isActive = petSnapshot.getBoolean("activeCompanion") ?: false
+                if (isActive && academySnapshot.exists()) {
+                    transaction.update(academyRef, mapOf(
+                        "activePetStage" to (petUpdates["stage"] ?: freshPet.stage),
+                        "activePetStars" to (petUpdates["stars"] ?: freshPet.stars),
+                        "activePetPower" to (petUpdates["power"] ?: freshPet.power),
+                        "activePetDefence" to (petUpdates["defence"] ?: freshPet.defence),
                         "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }
-            batch.commit().await()
-            Result.success(msg)
+                    ))
+                }
+                messageText
+            }.await()
+            Result.success(message)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1176,23 +1282,45 @@ suspend fun hatchInitialEgg(
         )
     }
 
+
     suspend fun syncElapsedPetHpDecay(user: UserAccount, pet: OwnedPet): Result<Unit> {
         val uid = requireUserId()
-        val refTime = pet.lastHpCalcAt ?: user.lastBookIssuedAt ?: return Result.success(Unit)
-        val elapsedDays = ((System.currentTimeMillis() - refTime.toDate().time) / 86_400_000L)
-        if (elapsedDays < 4L || pet.hp <= 0L) return Result.success(Unit)
-        val periods = (elapsedDays - 2L) / 2L
-        if (periods <= 0L) return Result.success(Unit)
-        val newHp = max(0L, pet.hp - periods * 10L)
-        if (newHp == pet.hp) return Result.success(Unit)
+        val userRef = db.collection("users").document(uid)
+        val petRef = userRef.collection("pets").document(pet.id)
+
         return try {
-            db.collection("users").document(uid).collection("pets").document(pet.id).update(
-                mapOf(
-                    "hp" to newHp,
-                    "lastHpCalcAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            db.runTransaction { transaction ->
+                val userSnapshot = transaction.get(userRef)
+                val petSnapshot = transaction.get(petRef)
+                if (!petSnapshot.exists()) return@runTransaction false
+
+                val freshPet = petSnapshot.toObject(OwnedPet::class.java)?.copy(id = pet.id)
+                    ?: return@runTransaction false
+                if (freshPet.hp <= 0L) return@runTransaction false
+
+                val freshUser = userSnapshot.toObject(UserAccount::class.java)
+                val referenceTimestamp = freshPet.lastHpCalcAt ?: freshUser?.lastBookIssuedAt
+                    ?: return@runTransaction false
+
+                val elapsedDays = (System.currentTimeMillis() - referenceTimestamp.toDate().time) /
+                    86_400_000L
+                if (elapsedDays < 4L) return@runTransaction false
+
+                val periods = (elapsedDays - 2L) / 2L
+                if (periods <= 0L) return@runTransaction false
+
+                val newHp = max(0L, freshPet.hp - periods * 10L)
+                if (newHp != freshPet.hp) {
+                    transaction.update(petRef, mapOf(
+                        "hp" to newHp,
+                        "lastHpCalcAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                    true
+                } else {
+                    false
+                }
+            }.await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1201,4 +1329,6 @@ suspend fun hatchInitialEgg(
             Result.failure(e)
         }
     }
+
+
 }
