@@ -98,7 +98,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-build-cache :app:processDebugGoogleServices --rerun-tasks --info
-          ./gradlew assembleDebug bundleDebug
+          ./gradlew testDebugUnitTest assembleDebug bundleDebug
 
 
       - name: Check APK Signing SHA-1
