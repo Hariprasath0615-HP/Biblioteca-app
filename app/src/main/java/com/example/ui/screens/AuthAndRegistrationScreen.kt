@@ -43,6 +43,7 @@ import com.example.model.UserAccount
 import com.example.ui.components.MessengerAnimalIllustration
 import com.example.ui.components.RpgButton
 import com.example.ui.components.RpgCard
+import com.example.ui.components.RpgAmbientBackdrop
 import com.example.ui.theme.MutedGold
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -277,16 +278,17 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
   // Automatic Google sign-in temporarily disabled.
 // We are testing manual Google sign-in separately.
 
-    Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, containerColor = Color.Transparent) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            RpgAmbientBackdrop(Modifier.matchParentSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -408,15 +410,16 @@ fun RegistrationScrollScreen(
     var department by remember { mutableStateOf("Arcane Literature") }
     var collegeId by remember { mutableStateOf("") }
 
-    Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, containerColor = Color.Transparent) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            RpgAmbientBackdrop(Modifier.matchParentSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             RpgCard(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 52.dp)
@@ -495,15 +498,16 @@ fun PendingApprovalScreen(user: UserAccount, onSignOut: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
 
-    Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, containerColor = Color.Transparent) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            RpgAmbientBackdrop(Modifier.matchParentSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
             RpgCard(modifier = Modifier.fillMaxWidth()) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 76.dp)
