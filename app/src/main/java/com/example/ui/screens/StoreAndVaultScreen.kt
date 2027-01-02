@@ -45,7 +45,7 @@ fun StoreAndVaultScreen(
         listOf("All") + storeItems.map { it.category }.distinct()
     }
     val filteredStore = remember(storeItems, selectedCategory) {
-        storeItems.filter { it.enabled && (selectedCategory == "All" || it.category == selectedCategory) }
+        storeItems.filter { it.enabled && it.effectType.startsWith("EGG_") && (selectedCategory == "All" || it.category == selectedCategory) }
     }
 
     LazyColumn(
@@ -57,9 +57,9 @@ fun StoreAndVaultScreen(
             RpgCard(containerColor = SoftGoldBg.copy(alpha = 0.65f), borderColor = MutedGold) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Magical Market & Vault", style = MaterialTheme.typography.headlineSmall)
+                        Text("Mystic Egg Market", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Foods, potions, accessories & gems. Companions come only from hatching or Celestial gifts!",
+                            "Purchase eggs by rarity. Every creature is discovered through a luck-based hatch; individual pets are never sold.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -125,12 +125,12 @@ fun StoreAndVaultScreen(
                                 }
                             }.joinToString(" + ").ifBlank { "Free" }
                             Column {
-                                Text("Price: $costParts", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text("Egg price: $costParts", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 Text("Stock: ${item.stock}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             RpgButton(
-                                text = "Buy",
-                                icon = Icons.Filled.ShoppingBag,
+                                text = "Buy Egg",
+                                icon = Icons.Filled.Egg,
                                 onClick = { onBuyItem(item) },
                                 enabled = item.stock > 0L,
                                 testTag = "buy_${item.id}"
