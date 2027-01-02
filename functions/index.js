@@ -273,7 +273,7 @@ exports.openRarityChest = onCall({ region: "us-central1", enforceAppCheck: false
       } else {
         inventory[eggId] = Number(inventory[eggId] || 0) + 1;
       }
-      tx.update(userRef, { inventory, updatedAt: FieldValue.serverTimestamp() });
+      if (!isGod) tx.update(userRef, { inventory, updatedAt: FieldValue.serverTimestamp() });
       return { eggId, rarity: tier, name: chestSnap.get("name") || "Creature Chest" };
     });
     return result;
@@ -328,8 +328,7 @@ exports.beginPurchasedEggHatch = onCall({ region: "us-central1", enforceAppCheck
         if (owned === 1) delete inventory[eggId];
         else inventory[eggId] = owned - 1;
       }
-      tx.update(userRef, {
-        inventory,
+      const hatchUpdate = {
         activeHatchEggId: eggId,
         activeHatchRarity: resultRarity,
         activeHatchCreatureId: creatureId,
@@ -338,7 +337,10 @@ exports.beginPurchasedEggHatch = onCall({ region: "us-central1", enforceAppCheck
         activeHatchTapDay: "",
         activeHatchBoosters: 0,
         updatedAt: FieldValue.serverTimestamp()
-      });
+      };
+      // Do not round-trip God Long.MAX_VALUE inventory through JavaScript Number.
+      if (!isGod) hatchUpdate.inventory = inventory;
+      tx.update(userRef, hatchUpdate);
       const species = speciesMetadata(creatureId);
       return {
         eggId, rarity: resultRarity, creatureId, speciesHint: species.category,
@@ -379,11 +381,13 @@ exports.useHatchingBooster = onCall({ region: "us-central1", enforceAppCheck: fa
         else inventory.hatching_booster = owned - 1;
       }
       const next = boosts + 1;
-      tx.update(userRef, {
-        inventory,
+      const boosterUpdate = {
         activeHatchBoosters: next,
         updatedAt: FieldValue.serverTimestamp()
-      });
+      };
+      // God keeps every booster forever; do not rewrite its saturated inventory map.
+      if (!isGod) boosterUpdate.inventory = inventory;
+      tx.update(userRef, boosterUpdate);
       return { boosters: next, requiredTaps: Math.max(60, 140 - next * 20) };
     });
   } catch (error) {
