@@ -89,37 +89,31 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     suspend fun purchaseStoreItem(user: UserAccount, item: StoreItem): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Store access is available only to Students and God."))
         val uid = base.requireUserId()
-        if (item.id.isBlank()) return Result.failure(IllegalArgumentException("Choose a valid egg."))
+        if (item.id.isBlank()) return Result.failure(IllegalArgumentException("Choose a valid market item."))
         val godSession = base.isVerifiedGodSession()
         val userRef = db.collection("users").document(uid)
         val storeRef = db.collection("store_items").document(item.id)
-        val petsQuery = userRef.collection("pets")
 
         return try {
-            // Firestore Android transactions read documents, not collection queries.
-            // The trusted hatch flow independently enforces the one-companion rule.
-            val ownedPets = petsQuery.get().await()
-            if (!godSession && ownedPets.size() >= 1) {
-                throw IllegalStateException("You already have a companion. Additional companions can only be gifted by God.")
-            }
             val receipt = db.runTransaction { tx ->
-                // Prices, stock, effect type and balances are read from Firestore, never trusted from UI state.
                 val account = tx.get(userRef)
                 val product = tx.get(storeRef)
                 if (!account.exists()) throw IllegalStateException("Your scholar account could not be found.")
                 if (!godSession && account.getString("role") != UserRole.STUDENT.name) {
-                    throw SecurityException("Only Students can purchase eggs.")
+                    throw SecurityException("Only Students can purchase market items.")
                 }
-                if (!product.exists()) throw IllegalStateException("This egg is no longer available.")
+                if (!product.exists()) throw IllegalStateException("This item is no longer available.")
 
                 val effectType = product.getString("effectType").orEmpty()
-                if (!effectType.matches(Regex("^EGG_(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY)$"))) {
-                    throw SecurityException("The market sells rarity-based eggs only. Creatures and consumables cannot be purchased.")
+                val validProduct = effectType.matches(Regex("^(EGG|CHEST)_(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY)$")) ||
+                    effectType == "HATCH_BOOSTER"
+                if (!validProduct) {
+                    throw SecurityException("The market only sells rarity chests and hatching boosters. Individual pets are never sold.")
                 }
                 val enabled = product.getBoolean("enabled") ?: true
                 val stock = product.getLong("stock") ?: 0L
                 if (!godSession && (!enabled || stock <= 0L)) {
-                    throw IllegalStateException("This egg is currently out of stock.")
+                    throw IllegalStateException("This item is currently out of stock.")
                 }
 
                 val goldCost = product.getLong("goldCost") ?: 0L
@@ -127,7 +121,7 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 val gemCost = product.getLong("gemCost") ?: 0L
                 val gemType = product.getString("gemType").orEmpty()
                 if (goldCost < 0L || silverCost < 0L || gemCost < 0L) {
-                    throw IllegalStateException("This egg has an invalid price configuration.")
+                    throw IllegalStateException("This item has an invalid price configuration.")
                 }
 
                 val gold = account.getLong("goldCoins") ?: 0L
@@ -153,14 +147,11 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     "updatedAt" to FieldValue.serverTimestamp()
                 ))
                 if (!godSession) {
-                    tx.update(storeRef, mapOf(
-                        "stock" to stock - 1L,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ))
+                    tx.update(storeRef, mapOf("stock" to stock - 1L, "updatedAt" to FieldValue.serverTimestamp()))
                 }
-                product.getString("name") ?: "Mystery Egg"
+                product.getString("name") ?: "Creature Chest"
             }.await()
-            Result.success("Purchased $receipt! Your egg is waiting in the Vault.")
+            Result.success("Purchased $receipt! Open it from your Vault.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
