@@ -666,7 +666,15 @@ class BiblioticaRepository(
     suspend fun logVerifiedReadingSession(user: UserAccount, activePet: OwnedPet?): Result<String> {
         val uid = requireUserId()
         val today = todayIso()
-        val newReadDays = if (user.lastReadingDay == today) user.eggReadingDays else user.eggReadingDays + 1L
+
+        if (user.lastReadingDay == today) {
+            return Result.failure(
+                IllegalStateException("You have already recorded your reading session today!")
+            )
+        }
+
+        val newReadDays = user.eggReadingDays + 1L
+
         return try {
             val batch = db.batch()
             batch.update(
