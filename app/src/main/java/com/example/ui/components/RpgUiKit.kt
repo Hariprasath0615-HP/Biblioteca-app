@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -297,6 +298,74 @@ fun ChestRarityIllustration(
 }
 
 /** Bird nest cradle placed directly beneath incubating eggs. */
+
+/** Cinematic chest with a separately animated lid and rarity light escaping from inside. */
+@Composable
+fun ChestOpeningIllustration(
+    rarity: PetRarity,
+    openProgress: Float,
+    modifier: Modifier = Modifier.size(172.dp)
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val p = openProgress.coerceIn(0f, 1f)
+        val gold = Color(0xFFFFD978)
+        val ink = Color(0xFF30243F)
+        val main = rarity.color
+        val hinge = Offset(w * 0.5f, h * 0.46f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(gold.copy(alpha = 0.32f + p * 0.38f), main.copy(alpha = 0.20f + p * 0.22f), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.47f),
+                radius = w * (0.38f + p * 0.34f)
+            ),
+            radius = w * (0.38f + p * 0.34f),
+            center = Offset(w * 0.5f, h * 0.47f)
+        )
+        if (p > 0f) {
+            val beam = Path().apply {
+                moveTo(w * 0.27f, h * 0.48f)
+                lineTo(w * 0.40f, h * (0.12f - p * 0.08f))
+                lineTo(w * 0.60f, h * (0.12f - p * 0.08f))
+                lineTo(w * 0.73f, h * 0.48f)
+                close()
+            }
+            drawPath(beam, Brush.verticalGradient(listOf(gold.copy(alpha = p * 0.52f), Color.Transparent)))
+        }
+        // Raised lid pivots backwards from the rear hinge.
+        val lid = Path().apply {
+            moveTo(w * 0.12f, h * 0.47f)
+            lineTo(w * 0.19f, h * 0.27f)
+            quadraticTo(w * 0.50f, h * 0.11f, w * 0.81f, h * 0.27f)
+            lineTo(w * 0.88f, h * 0.47f)
+            close()
+        }
+        rotate(degrees = -52f * p, pivot = hinge) {
+            drawPath(lid, Brush.verticalGradient(listOf(gold, main, main.copy(alpha = 0.82f))))
+            drawPath(lid, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.025f))
+            drawArc(Color.White.copy(alpha = 0.55f), 198f, 144f, false, Offset(w * 0.22f, h * 0.19f), Size(w * 0.56f, h * 0.25f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.018f))
+        }
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(main, main.copy(alpha = 0.72f))),
+            topLeft = Offset(w * 0.15f, h * 0.44f),
+            size = Size(w * 0.70f, h * 0.39f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.07f)
+        )
+        drawRoundRect(ink, Offset(w * 0.15f, h * 0.44f), Size(w * 0.70f, h * 0.39f), androidx.compose.ui.geometry.CornerRadius(w * 0.07f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.026f))
+        drawRoundRect(gold, Offset(w * 0.43f, h * 0.43f), Size(w * 0.14f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(w * 0.025f))
+        drawCircle(gold, w * 0.075f, Offset(w * 0.50f, h * 0.62f))
+        drawCircle(Color.White.copy(alpha = 0.65f), w * 0.025f, Offset(w * 0.29f, h * 0.53f))
+        drawCircle(Color.White.copy(alpha = 0.48f), w * 0.020f, Offset(w * 0.70f, h * 0.58f))
+        for (i in 0..5) {
+            val angle = (i * 60f) * (Math.PI / 180.0)
+            val x = w * 0.5f + (w * 0.43f * kotlin.math.cos(angle)).toFloat()
+            val y = h * 0.45f + (h * 0.39f * kotlin.math.sin(angle)).toFloat()
+            drawCircle(gold.copy(alpha = p * 0.88f), w * 0.018f, Offset(x, y))
+        }
+    }
+}
+
 @Composable
 fun BirdNestIllustration(modifier: Modifier = Modifier.size(width = 176.dp, height = 58.dp)) {
     val reducedMotion = LocalReducedMotion.current
