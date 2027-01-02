@@ -273,53 +273,63 @@ object CreatureCatalog {
 
         val prefix = prefixes[(idx + (idx / 50) * 7) % prefixes.size]
         val root = roots[(idx / prefixes.size + idx * 3) % roots.size]
-        val suffixNumber = if (idx >= prefixes.size * roots.size) " ${romanOrNum(idx)}" else ""
         val baseName = "${prefix}${root} ${id.toString().padStart(4, '0')}"
         val teenName = "${teenTitles[(idx * 7) % teenTitles.size]} $baseName"
         val adultName = "${adultTitles[(idx * 11) % adultTitles.size]} $baseName"
 
-        val body = when (category) {
-            CreatureCategory.DRAGONS -> if (idx % 2 == 0) BodySilhouette.STOUT_DRAKE else BodySilhouette.SERPENT_COIL
-            CreatureCategory.CATS_DOGS, CreatureCategory.FOXES_RABBITS -> BodySilhouette.LITHE_FELINE
-            CreatureCategory.BIRDS -> BodySilhouette.AVIAN_OVAL
-            CreatureCategory.FAIRIES -> BodySilhouette.SPRITE_CHIBI
-            CreatureCategory.GHOSTS, CreatureCategory.FRIENDLY_UNDEAD -> BodySilhouette.SPECTRAL_CLOAK
-            CreatureCategory.AQUATIC -> if (idx % 2 == 0) BodySilhouette.SHELL_BEAST else BodySilhouette.SERPENT_COIL
-            else -> BodySilhouette.entries[(idx * 3 + category.ordinal) % BodySilhouette.entries.size]
+        // Build a deterministic design recipe from several independent traits.
+        // This keeps each creature ID stable while avoiding one fixed silhouette per category.
+        val bodyOptions = when (category) {
+            CreatureCategory.DRAGONS -> listOf(BodySilhouette.STOUT_DRAKE, BodySilhouette.SERPENT_COIL, BodySilhouette.ROUND_BLOB)
+            CreatureCategory.CATS_DOGS -> listOf(BodySilhouette.LITHE_FELINE, BodySilhouette.ROUND_BLOB, BodySilhouette.SPRITE_CHIBI)
+            CreatureCategory.BIRDS -> listOf(BodySilhouette.AVIAN_OVAL, BodySilhouette.SPRITE_CHIBI, BodySilhouette.ROUND_BLOB)
+            CreatureCategory.FOXES_RABBITS -> listOf(BodySilhouette.LITHE_FELINE, BodySilhouette.ROUND_BLOB, BodySilhouette.SHELL_BEAST)
+            CreatureCategory.FOREST -> listOf(BodySilhouette.ROUND_BLOB, BodySilhouette.SHELL_BEAST, BodySilhouette.LITHE_FELINE, BodySilhouette.SPRITE_CHIBI)
+            CreatureCategory.AQUATIC -> listOf(BodySilhouette.SHELL_BEAST, BodySilhouette.SERPENT_COIL, BodySilhouette.ROUND_BLOB)
+            CreatureCategory.FAIRIES -> listOf(BodySilhouette.SPRITE_CHIBI, BodySilhouette.ROUND_BLOB, BodySilhouette.AVIAN_OVAL)
+            CreatureCategory.GHOSTS -> listOf(BodySilhouette.SPECTRAL_CLOAK, BodySilhouette.ROUND_BLOB, BodySilhouette.SPRITE_CHIBI)
+            CreatureCategory.FRIENDLY_UNDEAD -> listOf(BodySilhouette.SPECTRAL_CLOAK, BodySilhouette.SHELL_BEAST, BodySilhouette.ROUND_BLOB)
+            CreatureCategory.ELEMENTAL -> listOf(BodySilhouette.ROUND_BLOB, BodySilhouette.SHELL_BEAST, BodySilhouette.STOUT_DRAKE, BodySilhouette.SPRITE_CHIBI)
+            CreatureCategory.HYBRID, CreatureCategory.MYTHICAL -> BodySilhouette.entries
         }
+        val body = bodyOptions[Math.floorMod(idx * 7 + id / 11, bodyOptions.size)]
 
-        val earHorn = when (category) {
-            CreatureCategory.FOXES_RABBITS, CreatureCategory.CATS_DOGS -> if (idx % 2 == 0) EarHornType.POINTED_FOX else EarHornType.FLUFFY_EARS
-            CreatureCategory.DRAGONS -> if (idx % 2 == 0) EarHornType.HORNS_CURVED else EarHornType.FIN_CREST
-            CreatureCategory.BIRDS -> EarHornType.FEATHER_PLUME
-            CreatureCategory.FOREST -> if (idx % 2 == 0) EarHornType.ANTLERS else EarHornType.FLUFFY_EARS
-            CreatureCategory.FAIRIES, CreatureCategory.MYTHICAL -> if (rarity == PetRarity.LEGENDARY) EarHornType.HALO_CROWN else EarHornType.HORNS_CURVED
-            else -> EarHornType.entries[(idx * 5 + 1) % EarHornType.entries.size]
+        val earOptions = when (category) {
+            CreatureCategory.FOXES_RABBITS, CreatureCategory.CATS_DOGS -> listOf(EarHornType.POINTED_FOX, EarHornType.FLUFFY_EARS, EarHornType.NONE)
+            CreatureCategory.DRAGONS -> listOf(EarHornType.HORNS_CURVED, EarHornType.FIN_CREST, EarHornType.FLUFFY_EARS)
+            CreatureCategory.BIRDS -> listOf(EarHornType.FEATHER_PLUME, EarHornType.FIN_CREST, EarHornType.NONE)
+            CreatureCategory.FOREST -> listOf(EarHornType.ANTLERS, EarHornType.FLUFFY_EARS, EarHornType.POINTED_FOX, EarHornType.NONE)
+            CreatureCategory.FAIRIES -> listOf(EarHornType.FEATHER_PLUME, EarHornType.FLUFFY_EARS, EarHornType.ANTLERS, EarHornType.NONE)
+            CreatureCategory.MYTHICAL -> listOf(EarHornType.FLUFFY_EARS, EarHornType.FEATHER_PLUME, EarHornType.POINTED_FOX, EarHornType.NONE)
+            else -> listOf(EarHornType.NONE, EarHornType.FIN_CREST, EarHornType.FLUFFY_EARS, EarHornType.POINTED_FOX)
         }
+        val earHorn = earOptions[Math.floorMod(idx * 11 + rarity.ordinal * 3, earOptions.size)]
 
-        val wing = when (category) {
-            CreatureCategory.BIRDS -> WingType.FEATHERED
-            CreatureCategory.DRAGONS -> WingType.DRAGON_BAT
-            CreatureCategory.FAIRIES -> WingType.BUTTERFLY_FAIRY
-            CreatureCategory.ELEMENTAL -> WingType.CRYSTAL_SHARD
-            CreatureCategory.GHOSTS -> WingType.WISPY_ETHEREAL
-            else -> if (idx % 3 == 0) WingType.entries[(idx % (WingType.entries.size - 1)) + 1] else WingType.NONE
+        val wingOptions = when (category) {
+            CreatureCategory.BIRDS -> listOf(WingType.FEATHERED, WingType.NONE, WingType.CRYSTAL_SHARD)
+            CreatureCategory.DRAGONS -> listOf(WingType.DRAGON_BAT, WingType.NONE, WingType.CRYSTAL_SHARD)
+            CreatureCategory.FAIRIES -> listOf(WingType.BUTTERFLY_FAIRY, WingType.NONE, WingType.FEATHERED)
+            CreatureCategory.ELEMENTAL -> listOf(WingType.CRYSTAL_SHARD, WingType.NONE, WingType.WISPY_ETHEREAL)
+            CreatureCategory.GHOSTS, CreatureCategory.FRIENDLY_UNDEAD -> listOf(WingType.WISPY_ETHEREAL, WingType.NONE, WingType.BUTTERFLY_FAIRY)
+            else -> listOf(WingType.NONE, WingType.FEATHERED, WingType.BUTTERFLY_FAIRY, WingType.CRYSTAL_SHARD)
         }
+        val wing = wingOptions[Math.floorMod(idx * 13 + category.ordinal * 5, wingOptions.size)]
 
-        val tail = when (category) {
-            CreatureCategory.FOXES_RABBITS -> if (idx % 2 == 0) TailType.FOX_MULTI else TailType.FLUFFY_PLUME
-            CreatureCategory.DRAGONS -> TailType.DRAGON_SPADE
-            CreatureCategory.AQUATIC -> TailType.MERMAID_FIN
-            CreatureCategory.FOREST -> TailType.LEAF_VINE
-            CreatureCategory.GHOSTS, CreatureCategory.ELEMENTAL -> TailType.LANTERN_ORB
-            else -> TailType.entries[(idx * 7) % TailType.entries.size]
+        val tailOptions = when (category) {
+            CreatureCategory.FOXES_RABBITS, CreatureCategory.CATS_DOGS -> listOf(TailType.FLUFFY_PLUME, TailType.FOX_MULTI, TailType.NONE)
+            CreatureCategory.DRAGONS -> listOf(TailType.DRAGON_SPADE, TailType.FLUFFY_PLUME, TailType.NONE)
+            CreatureCategory.AQUATIC -> listOf(TailType.MERMAID_FIN, TailType.LANTERN_ORB, TailType.NONE)
+            CreatureCategory.FOREST -> listOf(TailType.LEAF_VINE, TailType.FLUFFY_PLUME, TailType.NONE)
+            CreatureCategory.GHOSTS, CreatureCategory.FRIENDLY_UNDEAD -> listOf(TailType.LANTERN_ORB, TailType.FLUFFY_PLUME, TailType.NONE)
+            else -> TailType.entries
         }
+        val tail = tailOptions[Math.floorMod(idx * 17 + rarity.ordinal * 7, tailOptions.size)]
 
-        val eye = EyeStyle.entries[(idx * 3 + rarity.ordinal) % EyeStyle.entries.size]
-        val pattern = MarkingPattern.entries[(idx * 11 + category.ordinal) % MarkingPattern.entries.size]
-        val palette = palettePairs[(idx * 13 + category.ordinal * 3) % palettePairs.size]
+        val eye = EyeStyle.entries[Math.floorMod(idx * 3 + rarity.ordinal + category.ordinal, EyeStyle.entries.size)]
+        val pattern = MarkingPattern.entries[Math.floorMod(idx * 11 + category.ordinal * 3, MarkingPattern.entries.size)]
+        val palette = palettePairs[Math.floorMod(idx * 13 + category.ordinal * 3 + rarity.ordinal * 5, palettePairs.size)]
         val abilities = abilitiesByCategory[category] ?: listOf("Arcane Spark")
-        val ability = abilities[(idx * 3) % abilities.size]
+        val ability = abilities[Math.floorMod(idx * 3 + category.ordinal, abilities.size)]
 
         val basePwr = (12 + (idx % 9) + (rarity.ordinal * 8))
         val baseDef = (10 + ((idx * 2) % 8) + (rarity.ordinal * 6))
@@ -355,9 +365,4 @@ object CreatureCatalog {
         )
     }
 
-    private fun romanOrNum(n: Int): String = when ((n / 1500) % 3) {
-        0 -> "II"
-        1 -> "III"
-        else -> "IV"
-    }
 }
