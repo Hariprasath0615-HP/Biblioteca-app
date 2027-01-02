@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Offset
@@ -71,7 +72,15 @@ fun EggRarityIllustration(
         PetRarity.EPIC -> listOf(Color(0xFFEBD9FF), Color(0xFF8050C8), Color(0xFFFFF0FF), Color(0xFFCB8BFF))
         PetRarity.LEGENDARY -> listOf(Color(0xFFFFE9A8), Color(0xFFB66B27), Color(0xFFFFF9D9), Color(0xFFFFD45E))
     }
-    Canvas(modifier = modifier.offset(y = floatOffset.dp)) {
+    Canvas(
+        modifier = modifier
+            .offset(y = floatOffset.dp)
+            .graphicsLayer {
+                // A tiny shell tilt gives the egg a living, collectible feel.
+                // Reduced-motion mode keeps the artwork completely still.
+                rotationZ = if (reducedMotion) 0f else floatOffset * 0.13f
+            }
+    ) {
         val w = size.width
         val h = size.height
         val cx = w * 0.5f
