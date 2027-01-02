@@ -10,6 +10,21 @@ permissions:
   contents: read
 
 jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install rules-test dependencies
+        run: npm install
+      - name: Run Firestore security rules tests
+        run: npx firebase-tools emulators:exec --only firestore --project demo-no-project "npm run test:rules" --non-interactive
+
   build:
     runs-on: ubuntu-latest
 
