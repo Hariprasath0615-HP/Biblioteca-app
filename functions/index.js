@@ -262,10 +262,10 @@ exports.openRarityChest = onCall({ region: "us-central1", enforceAppCheck: false
       const inventory = { ...(userSnap.get("inventory") || {}) };
       const owned = Number(inventory[chestId] || 0);
       if (!isGod && owned < 1) throw new HttpsError("failed-precondition", "You do not have this chest in your vault.");
-      if (!isGod) delete inventory[chestId] === undefined
-        ? (inventory[chestId] = owned - 1)
-        : undefined;
-      if (!isGod && owned > 1) inventory[chestId] = owned - 1;
+      if (!isGod) {
+        if (owned === 1) delete inventory[chestId];
+        else inventory[chestId] = owned - 1;
+      }
       inventory[eggId] = Number(inventory[eggId] || 0) + 1;
       tx.update(userRef, { inventory, updatedAt: FieldValue.serverTimestamp() });
       return { eggId, rarity: tier, name: chestSnap.get("name") || "Creature Chest" };
