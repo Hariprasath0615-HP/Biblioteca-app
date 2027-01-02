@@ -1036,10 +1036,6 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 )
             )
             batch.commit().await()
-            if (newRole == UserRole.STAFF || newRole == UserRole.LIBRARIAN || newRole == UserRole.ADMIN) {
-                val pets = db.collection("users").document(target.authUid).collection("pets").get().await()
-                pets.documents.forEach { it.reference.delete().await() }
-            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1467,14 +1463,22 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 ))
             }
             batch.update(db.collection("users").document(target.authUid), roleUpdates)
-            batch.update(
-                db.collection("academy_profiles").document(target.authUid),
-                mapOf(
-                    "role" to newRole.name,
-                    "houseId" to resolvedHouse,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+            val profileUpdates = mutableMapOf<String, Any>(
+                "role" to newRole.name,
+                "houseId" to resolvedHouse,
+                "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (newRole == UserRole.STAFF || newRole == UserRole.LIBRARIAN || newRole == UserRole.ADMIN) {
+                profileUpdates.putAll(mapOf(
+                    "activePetName" to "",
+                    "activeCreatureId" to 0L,
+                    "activePetStage" to PetStage.BABY.name,
+                    "activePetStars" to 1L,
+                    "activePetPower" to 10L,
+                    "activePetDefence" to 10L
+                ))
+            }
+            batch.update(db.collection("academy_profiles").document(target.authUid), profileUpdates)
             val adminRef = db.collection("admins").document(target.authUid)
             val libRef = db.collection("librarians").document(target.authUid)
             when (newRole) {
@@ -1506,6 +1510,10 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 )
             )
             batch.commit().await()
+            if (newRole == UserRole.STAFF || newRole == UserRole.LIBRARIAN || newRole == UserRole.ADMIN) {
+                val pets = db.collection("users").document(target.authUid).collection("pets").get().await()
+                pets.documents.forEach { it.reference.delete().await() }
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
