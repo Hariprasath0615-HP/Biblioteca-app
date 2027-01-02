@@ -49,7 +49,9 @@ fun StoreAndVaultScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Market, 1 = Gems Exchange, 2 = Treasure Vault
     var selectedCategory by remember { mutableStateOf("All") }
     val categories = remember(storeItems) {
-        listOf("All") + storeItems.map { it.category }.distinct()
+        listOf("All") + storeItems
+            .filter { it.effectType.startsWith("CHEST_") || it.effectType == "HATCH_BOOSTER" }
+            .map { it.category }.distinct()
     }
     val filteredStore = remember(storeItems, selectedCategory) {
         storeItems.filter {
