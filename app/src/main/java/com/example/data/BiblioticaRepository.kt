@@ -1306,6 +1306,7 @@ suspend fun hatchInitialEgg(
         val userRef = db.collection("users").document(uid)
         val petRef = userRef.collection("pets").document(pet.id)
         val academyRef = db.collection("academy_profiles").document(uid)
+        val godSession = isVerifiedGodSession()
 
         return try {
             val message = db.runTransaction { transaction ->
@@ -1321,7 +1322,7 @@ suspend fun hatchInitialEgg(
                 val freshPet = petSnapshot.toObject(OwnedPet::class.java)?.copy(id = pet.id)
                     ?: throw IllegalStateException("Unable to load this creature.")
 
-                val ownedQty = freshUser.inventory[itemId] ?: 0L
+                val ownedQty = if (godSession) Long.MAX_VALUE else (freshUser.inventory[itemId] ?: 0L)
                 if (ownedQty <= 0L) throw IllegalStateException("You don't have any left in your vault!")
                 if (freshPet.hp <= 0L && itemId != "antidote_elixir") {
                     throw IllegalStateException("Pet is in Zombie condition! Use a Phoenix Tear Antidote with a recent book issuance and reading session to restore 50 HP.")
@@ -1393,7 +1394,9 @@ suspend fun hatchInitialEgg(
                 }
 
                 val newInventory = freshUser.inventory.toMutableMap()
-                if (ownedQty <= 1L) newInventory.remove(itemId) else newInventory[itemId] = ownedQty - 1L
+                if (!godSession) {
+                    if (ownedQty <= 1L) newInventory.remove(itemId) else newInventory[itemId] = ownedQty - 1L
+                }
 
                 val petUpdates = computeProgression(
                     freshPet.copy(power = newPower, defence = newDef),
@@ -1403,10 +1406,11 @@ suspend fun hatchInitialEgg(
                 ).toMutableMap()
                 if (itemId == "accessory_crown") petUpdates["accessoryId"] = "accessory_crown"
 
-                transaction.update(userRef, mapOf(
-                    "inventory" to newInventory,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ))
+                transaction.update(userRef, if (godSession) {
+                    mapOf("updatedAt" to FieldValue.serverTimestamp())
+                } else {
+                    mapOf("inventory" to newInventory, "updatedAt" to FieldValue.serverTimestamp())
+                })
                 transaction.update(petRef, petUpdates)
 
                 val isActive = petSnapshot.getBoolean("activeCompanion") ?: false
