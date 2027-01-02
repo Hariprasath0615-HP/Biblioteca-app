@@ -513,7 +513,9 @@ private fun AuthenticatedBiblioticaShell(
                                             vm.runAction({ vm.arenaRepo.openMysteryChest(account) })
                                         },
                                         onUseVaultItemOnPet = { itemId ->
-                                            if (activePet != null) {
+                                            if (itemId.startsWith("egg_")) {
+                                                vm.runAction({ vm.repo.hatchPurchasedEgg(account, itemId) }, "A new companion hatched!")
+                                            } else if (activePet != null) {
                                                 vm.runAction({ vm.repo.useConsumableOnPet(account, activePet, itemId) })
                                             }
                                         }
