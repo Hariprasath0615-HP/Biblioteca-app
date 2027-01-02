@@ -442,7 +442,11 @@ private fun AuthenticatedBiblioticaShell(
                         ) { innerPadding ->
                             Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                                 RpgAmbientBackdrop(Modifier.matchParentSize())
-                                when (currentDest) {
+                                androidx.compose.animation.Crossfade(
+                                    targetState = currentDest,
+                                    label = "academy_destination_transition"
+                                ) { destination ->
+                                    when (destination) {
                                     AppDestination.WORLD -> AcademyWorldScreen(
                                         user = account,
                                         activePet = activePet,
@@ -658,6 +662,7 @@ private fun AuthenticatedBiblioticaShell(
                                                 subtitle = "The Staff Desk is disabled for Student accounts."
                                             )
                                         }
+                                    }
                                     }
                                 }
 
