@@ -569,6 +569,7 @@ class BiblioticaRepository(
 
     // --- LIBRARY BORROWING WORKFLOW (MAX 5 ACTIVE, 15 DAYS, ₹5/DAY FINE, 3-BOOK MILESTONE) ---
     
+
 suspend fun requestBorrowBook(
     user: UserAccount,
     book: Book,
@@ -583,7 +584,6 @@ suspend fun requestBorrowBook(
     return try {
         db.runTransaction { transaction ->
 
-            // Read all required documents before writing.
             val userSnapshot = transaction.get(userRef)
             val bookSnapshot = transaction.get(bookRef)
 
@@ -595,10 +595,11 @@ suspend fun requestBorrowBook(
                 throw IllegalStateException("This book is no longer available.")
             }
 
-            val approval = userSnapshot.getString("approvalStatus")
-                ?: ApprovalStatus.PENDING.name
+            val approvalStatus =
+                userSnapshot.getString("approvalStatus")
+                    ?: ApprovalStatus.PENDING.name
 
-            if (approval != ApprovalStatus.APPROVED.name) {
+            if (approvalStatus != ApprovalStatus.APPROVED.name) {
                 throw IllegalStateException(
                     "Your account is still pending librarian verification."
                 )
@@ -634,27 +635,6 @@ suspend fun requestBorrowBook(
             val appUid =
                 userSnapshot.getString("appUid") ?: user.appUid
 
-            // Prevent duplicate active requests for this book.
-            val existingRequests = db.collection("borrow_records")
-                .whereEqualTo("userId", uid)
-                .whereEqualTo("bookId", book.id)
-                .whereIn(
-                    "status",
-                    listOf(
-                        BorrowStatus.REQUESTED.name,
-                        BorrowStatus.APPROVED.name,
-                        BorrowStatus.BORROWED.name
-                    )
-                )
-
-            val existingSnapshot = transaction.get(existingRequests)
-
-            if (!existingSnapshot.isEmpty) {
-                throw IllegalStateException(
-                    "You already have an active request or borrowing record for this book."
-                )
-            }
-
             val payload = mapOf(
                 "userId" to uid,
                 "userAppUid" to appUid,
@@ -685,6 +665,7 @@ suspend fun requestBorrowBook(
         Result.failure(e)
     }
 }
+
 
 
     suspend fun joinBookWaitlist(user: UserAccount, book: Book): Result<Unit> {
