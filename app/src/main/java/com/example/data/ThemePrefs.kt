@@ -15,7 +15,7 @@ class ThemePrefs(private val context: Context) {
     private val keyReducedMotion = booleanPreferencesKey("reduced_motion")
 
     fun favouriteCreaturesFlow(userId: String): Flow<Set<Int>> {
-        val key = stringSetPreferencesKey("favourite_creatures_${userId.hashCode().toUInt().toString(16)}")
+        val key = stringSetPreferencesKey("favourite_creatures_$userId")
         return context.biblioticaDataStore.data.map { preferences ->
             preferences[key]?.mapNotNull(String::toIntOrNull)?.filter { it > 0 }?.toSet() ?: setOf(1, 7, 25)
         }
