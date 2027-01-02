@@ -70,6 +70,8 @@ fun GodSecretDashboardScreen(
     onAdjustBalances: (UserAccount, Long, Long, Long) -> Unit,
     onChangeUserRole: (UserAccount, UserRole, String) -> Unit,
     onUpdateConfig: (AppConfig) -> Unit,
+    onSaveStoreItem: (StoreItem) -> Unit,
+    onDeleteStoreItem: (StoreItem) -> Unit,
     onExit: () -> Unit
 ) {
     BackHandler { onExit() }
@@ -369,11 +371,38 @@ fun GodSecretDashboardScreen(
                 }
 
                 GodSection.STORE -> {
-                    items(storeItems, key = { it.id }) { item ->
-                        RpgCard(modifier = Modifier.fillMaxWidth()) {
-                            Text("${item.name} (${item.category})", style = MaterialTheme.typography.titleSmall)
-                            Text("Gold: ${item.goldCost} • Silver: ${item.silverCost} • Stock: ${item.stock}", style = MaterialTheme.typography.bodySmall)
+                    item {
+                        RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = MutedGold) {
+                            Text("God-only Egg Catalogue", style = MaterialTheme.typography.titleMedium)
+                            Text("Create, price, stock and enable rarity eggs. Students can only purchase eggs; they never receive direct pet listings.", style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(8.dp))
+                            val present = storeItems.map { it.id }.toSet()
+                            PetRarity.entries.forEach { rarity ->
+                                val id = "egg_${rarity.name.lowercase()}"
+                                if (id !in present) {
+                                    RpgButton(
+                                        text = "Create ${rarity.label} Egg",
+                                        onClick = {
+                                            onSaveStoreItem(StoreItem(
+                                                id = id, name = "${rarity.label} Egg", category = "Eggs",
+                                                description = "A sealed ${rarity.label.lowercase()} egg. Its hatch outcome is luck-based.",
+                                                rarity = rarity.name, goldCost = when (rarity) {
+                                                    PetRarity.COMMON -> 100L
+                                                    PetRarity.UNCOMMON -> 250L
+                                                    PetRarity.RARE -> 500L
+                                                    PetRarity.EPIC -> 1000L
+                                                    PetRarity.LEGENDARY -> 2500L
+                                                }, stock = 50L, effectType = "EGG_${rarity.name}", effectValue = 1L
+                                            ))
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
                         }
+                    }
+                    items(storeItems.filter { it.effectType.startsWith("EGG_") }, key = { it.id }) { item ->
+                        GodEggEditorCard(item = item, onSave = onSaveStoreItem, onDelete = onDeleteStoreItem)
                     }
                 }
 
@@ -473,6 +502,52 @@ fun GodSecretDashboardScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun GodEggEditorCard(
+    item: StoreItem,
+    onSave: (StoreItem) -> Unit,
+    onDelete: (StoreItem) -> Unit
+) {
+    var name by remember(item.id, item.name) { mutableStateOf(item.name) }
+    var description by remember(item.id, item.description) { mutableStateOf(item.description) }
+    var gold by remember(item.id, item.goldCost) { mutableStateOf(item.goldCost.toString()) }
+    var silver by remember(item.id, item.silverCost) { mutableStateOf(item.silverCost.toString()) }
+    var gems by remember(item.id, item.gemCost) { mutableStateOf(item.gemCost.toString()) }
+    var stock by remember(item.id, item.stock) { mutableStateOf(item.stock.toString()) }
+    var enabled by remember(item.id, item.enabled) { mutableStateOf(item.enabled) }
+    RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = item.rarity.let { PetRarity.fromRaw(it).color }) {
+        Text("${item.rarity} Egg • ${item.id}", style = MaterialTheme.typography.titleSmall)
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Display name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = gold, onValueChange = { gold = it.filter(Char::isDigit).take(9) }, label = { Text("Gold") }, modifier = Modifier.weight(1f), singleLine = true)
+            OutlinedTextField(value = silver, onValueChange = { silver = it.filter(Char::isDigit).take(9) }, label = { Text("Silver") }, modifier = Modifier.weight(1f), singleLine = true)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = gems, onValueChange = { gems = it.filter(Char::isDigit).take(9) }, label = { Text("Gems") }, modifier = Modifier.weight(1f), singleLine = true)
+            OutlinedTextField(value = stock, onValueChange = { stock = it.filter(Char::isDigit).take(9) }, label = { Text("Stock") }, modifier = Modifier.weight(1f), singleLine = true)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (enabled) "Available in student market" else "Hidden / paused")
+            Switch(checked = enabled, onCheckedChange = { enabled = it })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RpgButton(text = "Save Changes", onClick = {
+                onSave(item.copy(
+                    name = name, description = description,
+                    goldCost = gold.toLongOrNull() ?: 0L,
+                    silverCost = silver.toLongOrNull() ?: 0L,
+                    gemCost = gems.toLongOrNull() ?: 0L,
+                    stock = stock.toLongOrNull() ?: 0L,
+                    enabled = enabled
+                ))
+            }, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onDelete(item) }) { Text("Delete") }
         }
     }
 }
