@@ -52,7 +52,15 @@ fun StoreAndVaultScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(
+                    SoftGoldBg.copy(alpha = 0.34f),
+                    MaterialTheme.colorScheme.background,
+                    LavenderMist.copy(alpha = 0.22f)
+                )
+            )
+        ),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
