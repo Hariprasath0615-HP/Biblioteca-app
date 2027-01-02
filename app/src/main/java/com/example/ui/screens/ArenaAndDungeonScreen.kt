@@ -390,14 +390,23 @@ fun DungeonWorldScreen(
                         Text(latestEntry, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
                     }
                     Spacer(Modifier.height(10.dp))
-                    if (!isMember && room.status != "VICTORY") {
-                        RpgButton(
-                            text = "Join Expedition",
-                            enabled = activePet != null && room.memberUids.size < 4,
-                            onClick = { onJoinRoom(room) },
-                            modifier = Modifier.fillMaxWidth(),
-                            testTag = "join_dungeon_${room.id}"
-                        )
+                    if (!isMember) {
+                        if (room.status == "WAITING") {
+                            RpgButton(
+                                text = "Join Expedition",
+                                enabled = activePet != null && room.memberUids.size < 4,
+                                onClick = { onJoinRoom(room) },
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "join_dungeon_${room.id}"
+                            )
+                        } else {
+                            Text(
+                                if (room.status == "VICTORY") "Expedition cleared — only party members can claim its treasure."
+                                else "Expedition already in battle — new members cannot join.",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
                     } else if (room.status == "VICTORY") {
                         RpgButton(
                             text = if (claimed) "Loot Claimed" else "Claim Victory Treasure",
@@ -411,14 +420,14 @@ fun DungeonWorldScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             RpgButton(
                                 text = "Co-op Strike",
-                                enabled = activePet != null,
+                                enabled = activePet != null && (room.status == "WAITING" || room.status == "IN_BATTLE"),
                                 onClick = { onStrikeBoss(room, false) },
                                 modifier = Modifier.weight(1f),
                                 testTag = "strike_dungeon_${room.id}"
                             )
                             RpgButton(
                                 text = "Special Burst",
-                                enabled = activePet != null,
+                                enabled = activePet != null && (room.status == "WAITING" || room.status == "IN_BATTLE"),
                                 containerColor = RoseQuartz,
                                 onClick = { onStrikeBoss(room, true) },
                                 modifier = Modifier.weight(1f),
