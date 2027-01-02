@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install and validate Cloud Functions
+      - name: Validate Cloud Functions source (deployment disabled on Spark)
         run: |
           npm install --prefix functions
           npm run lint --prefix functions
@@ -44,7 +44,7 @@ jobs:
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Firebase deployment skipped. Add the FIREBASE_SERVICE_ACCOUNT_JSON repository secret to activate automatic deployment."
+            echo "::notice::Firestore rules deployment skipped because FIREBASE_SERVICE_ACCOUNT_JSON is not configured."
             exit 0
           fi
 
@@ -54,17 +54,21 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
           echo "available=true" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy Firebase Cloud Functions and Firestore rules
+      - name: Deploy Firestore security rules (Spark-compatible)
         if: steps.credentials.outputs.available == 'true'
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
         run: |
           npx --yes firebase-tools@14.7.0 deploy \
-            --only functions,firestore:rules \
+            --only firestore:rules \
             --project gen-lang-client-0944915133 \
             --non-interactive
 
-      - name: Report deployment requirement
+      - name: Report Cloud Functions limitation on Spark
+        run: |
+          echo "::notice::Cloud Functions deployment is intentionally disabled to keep this project on the free Firebase Spark plan. Source lint and security tests still run; callable backend features need a Spark-compatible replacement."
+
+      - name: Report missing deployment credentials
         if: steps.credentials.outputs.available != 'true'
         run: |
-          echo "Firebase source and tests are committed. Live deployment remains pending until FIREBASE_SERVICE_ACCOUNT_JSON is configured in GitHub repository Actions secrets."
+          echo "::notice::Add FIREBASE_SERVICE_ACCOUNT_JSON to GitHub Actions secrets to enable automatic Firestore rules deployment. Cloud Functions remain disabled on Spark."
