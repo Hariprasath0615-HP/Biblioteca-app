@@ -209,9 +209,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun exchangeGemForCoins(user: UserAccount, gem: GemType, qty: Long = 1L): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Game currency is available only to Students and God."))
-
         val uid = base.requireUserId()
         if (qty <= 0L || qty > 100000L) return Result.failure(IllegalArgumentException("Choose a valid exchange quantity."))
+        val godSession = base.isVerifiedGodSession()
         val goldGain = (gem.rarity.ordinal + 1L) * 12L * qty
         val silverGain = (gem.rarity.ordinal + 1L) * 35L * qty
         val ref = db.collection("users").document(uid)
@@ -219,19 +219,32 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
             db.runTransaction { tx ->
                 val snap = tx.get(ref)
                 if (!snap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
-                val gems = longMap(snap, "gems")
-                val owned = gems[gem.name] ?: 0L
-                if (owned < qty) throw IllegalStateException("Not enough ${gem.label} to exchange.")
-                if (owned == qty) gems.remove(gem.name) else gems[gem.name] = owned - qty
-                tx.update(ref, mapOf(
-                    "gems" to gems,
-                    "goldCoins" to FieldValue.increment(goldGain),
-                    "silverCoins" to FieldValue.increment(silverGain),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ))
+                if (godSession) {
+                    // The God Vault is inexhaustible: exchanging gems never consumes them
+                    // and currencies remain saturated rather than overflowing Long.MAX_VALUE.
+                    tx.update(ref, mapOf(
+                        "goldCoins" to Long.MAX_VALUE,
+                        "silverCoins" to Long.MAX_VALUE,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                } else {
+                    val gems = longMap(snap, "gems")
+                    val owned = gems[gem.name] ?: 0L
+                    if (owned < qty) throw IllegalStateException("Not enough ${gem.label} to exchange.")
+                    if (owned == qty) gems.remove(gem.name) else gems[gem.name] = owned - qty
+                    tx.update(ref, mapOf(
+                        "gems" to gems,
+                        "goldCoins" to FieldValue.increment(goldGain),
+                        "silverCoins" to FieldValue.increment(silverGain),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ))
+                }
                 true
             }.await()
-            Result.success("Exchanged ${qty}x ${gem.label} for +$goldGain Gold & +$silverGain Silver!")
+            Result.success(
+                if (godSession) "Infinite God Vault exchange: ${gem.label} preserved; Gold and Silver remain unlimited."
+                else "Exchanged ${qty}x ${gem.label} for +$goldGain Gold & +$silverGain Silver!"
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -242,8 +255,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     suspend fun openMysteryChest(user: UserAccount): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Game items are available only to Students and God."))
-
         val uid = base.requireUserId()
+        val godSession = base.isVerifiedGodSession()
         val gem = GemType.entries.random()
         val gold = Random.nextLong(20L, 55L)
         val silver = Random.nextLong(40L, 120L)
@@ -255,20 +268,35 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 if (!snap.exists()) throw IllegalStateException("Your scholar profile could not be found.")
                 val inventory = longMap(snap, "inventory")
                 val boxes = inventory["mystery_box"] ?: 0L
-                if (boxes <= 0L) throw IllegalStateException("No Enchanted Mystery Chests in your vault.")
-                if (boxes == 1L) inventory.remove("mystery_box") else inventory["mystery_box"] = boxes - 1L
-                inventory[potion] = (inventory[potion] ?: 0L) + 1L
+                if (!godSession && boxes <= 0L) throw IllegalStateException("No Enchanted Mystery Chests in your vault.")
+                if (!godSession) {
+                    if (boxes == 1L) inventory.remove("mystery_box") else inventory["mystery_box"] = boxes - 1L
+                    inventory[potion] = (inventory[potion] ?: 0L) + 1L
+                } else {
+                    inventory["mystery_box"] = Long.MAX_VALUE
+                    inventory[potion] = Long.MAX_VALUE
+                }
                 val gems = longMap(snap, "gems")
-                gems[gem.name] = (gems[gem.name] ?: 0L) + 1L
-                tx.update(ref, mapOf(
-                    "inventory" to inventory, "gems" to gems,
-                    "goldCoins" to FieldValue.increment(gold),
-                    "silverCoins" to FieldValue.increment(silver),
+                gems[gem.name] = if (godSession) Long.MAX_VALUE else (gems[gem.name] ?: 0L) + 1L
+                val updates = mutableMapOf<String, Any>(
+                    "inventory" to inventory,
+                    "gems" to gems,
                     "updatedAt" to FieldValue.serverTimestamp()
-                ))
+                )
+                if (godSession) {
+                    updates["goldCoins"] = Long.MAX_VALUE
+                    updates["silverCoins"] = Long.MAX_VALUE
+                } else {
+                    updates["goldCoins"] = FieldValue.increment(gold)
+                    updates["silverCoins"] = FieldValue.increment(silver)
+                }
+                tx.update(ref, updates)
                 true
             }.await()
-            Result.success("Mystery Chest opened! Found +$gold Gold, +$silver Silver, 1x ${gem.label}, and a rare supply!")
+            Result.success(
+                if (godSession) "Infinite God Vault chest opened! The chest, gems and supplies remain unlimited."
+                else "Mystery Chest opened! Found +$gold Gold, +$silver Silver, 1x ${gem.label}, and a rare supply!"
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
