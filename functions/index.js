@@ -133,3 +133,96 @@ exports.hatchStarterEgg = onCall({ region: "us-central1", enforceAppCheck: false
     throw new HttpsError("internal", "The egg could not be hatched. Your progress has been preserved.");
   }
 });
+
+function rarityTier(rarity) {
+  return ["COMMON","UNCOMMON","RARE","EPIC","LEGENDARY"].indexOf(rarity);
+}
+
+function rollEggOutcome(eggRarity, pityCount) {
+  const tier = Math.max(0, rarityTier(eggRarity));
+  if (tier >= 4) return "LEGENDARY";
+  if (pityCount >= 9) return ["UNCOMMON","RARE","EPIC","LEGENDARY"][tier];
+  const roll = randomInt(100);
+  if (tier === 0) return roll < 80 ? "COMMON" : roll < 96 ? "UNCOMMON" : "RARE";
+  if (tier === 1) return roll < 80 ? "UNCOMMON" : roll < 97 ? "RARE" : "EPIC";
+  if (tier === 2) return roll < 80 ? "RARE" : roll < 98 ? "EPIC" : "LEGENDARY";
+  return roll < 85 ? "EPIC" : "LEGENDARY";
+}
+
+exports.hatchPurchasedEgg = onCall({ region: "us-central1", enforceAppCheck: false }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in before opening an egg.");
+  const uid = request.auth.uid;
+  const itemId = String(request.data?.itemId || "");
+  if (!/^egg_(common|uncommon|rare|epic|legendary)$/.test(itemId)) {
+    throw new HttpsError("invalid-argument", "Only rarity-based eggs can be hatched.");
+  }
+  const userRef = db.collection("users").doc(uid);
+  const productRef = db.collection("store_items").doc(itemId);
+  const petsQuery = userRef.collection("pets");
+  const newPetRef = petsQuery.doc();
+  const profileRef = db.collection("academy_profiles").doc(uid);
+  try {
+    const pet = await db.runTransaction(async (tx) => {
+      const [userSnap, productSnap, petsSnap, profileSnap, godMarker] = await Promise.all([
+        tx.get(userRef), tx.get(productRef), tx.get(petsQuery), tx.get(profileRef),
+        tx.get(db.collection("god_accounts").doc(uid))
+      ]);
+      if (!userSnap.exists) throw new HttpsError("not-found", "Your scholar account could not be found.");
+      const role = String(userSnap.get("role") || "").toUpperCase();
+      const isGod = role === "GOD" && godMarker.exists;
+      if (role !== "STUDENT" && !isGod) throw new HttpsError("permission-denied", "Only Students and verified God can hatch eggs.");
+      if (!productSnap.exists || productSnap.get("effectType") !== itemId.toUpperCase()) {
+        throw new HttpsError("failed-precondition", "This egg is not a valid market product.");
+      }
+      const inventory = userSnap.get("inventory") || {};
+      const ownedCount = Number(inventory[itemId] || 0);
+      if (!isGod && ownedCount < 1) throw new HttpsError("failed-precondition", "You do not have this egg in your vault.");
+      if (petsSnap.size >= 500) throw new HttpsError("resource-exhausted", "Your creature collection has reached its 500 companion limit.");
+      const ownedIds = new Set(petsSnap.docs.map((doc) => Number(doc.get("creatureId"))));
+      const eggRarity = itemId.slice(4).toUpperCase();
+      const pity = userSnap.get("eggPity") || {};
+      const pityCount = Number(pity[eggRarity] || 0);
+      const resultRarity = rollEggOutcome(eggRarity, pityCount);
+      const candidates = [];
+      for (let id = 1; id <= TOTAL_SPECIES; id++) {
+        if (rarityForId(id) === resultRarity && !ownedIds.has(id)) candidates.push(id);
+      }
+      if (!candidates.length) throw new HttpsError("failed-precondition", "You already own every available creature in this hatch tier. Try another egg tier.");
+      const creatureId = candidates[randomInt(candidates.length)];
+      const species = speciesMetadata(creatureId);
+      const rarityOrdinal = rarityTier(resultRarity);
+      const petData = {
+        userId: uid, creatureId, speciesName: species.name,
+        nickname: species.name, category: species.category, rarity: resultRarity,
+        stage: "BABY", stars: 1, hp: 100, energy: 100,
+        power: creatureId >= 1031 ? 42 + (creatureId % 9) : 12 + ((creatureId - 1) % 9) + rarityOrdinal * 8,
+        defence: creatureId >= 1031 ? 38 + (creatureId % 7) : 10 + (((creatureId - 1) * 2) % 8) + rarityOrdinal * 6,
+        xp: 0, activeCompanion: petsSnap.empty, giftOrigin: "", namingAllowed: true,
+        abilityName: "Friendship Spark", lastHpCalcAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+      };
+      const nextInventory = { ...inventory };
+      if (!isGod) {
+        if (ownedCount === 1) delete nextInventory[itemId];
+        else nextInventory[itemId] = ownedCount - 1;
+      }
+      const nextPity = { ...pity, [eggRarity]: resultRarity === "LEGENDARY" ? 0 : pityCount + 1 };
+      tx.create(newPetRef, petData);
+      tx.update(userRef, { inventory: nextInventory, eggPity: nextPity, updatedAt: FieldValue.serverTimestamp() });
+      if (petsSnap.empty) {
+        const profileData = {
+          activePetName: species.name, activeCreatureId: creatureId, activePetStage: "BABY",
+          activePetStars: 1, activePetPower: petData.power, activePetDefence: petData.defence,
+          updatedAt: FieldValue.serverTimestamp()
+        };
+        if (profileSnap.exists) tx.update(profileRef, profileData);
+      }
+      return { id: newPetRef.id, ...petData, pityTriggered: pityCount >= 9 };
+    });
+    return { pet };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error("hatchPurchasedEgg failed", error);
+    throw new HttpsError("internal", "The egg could not be opened. Your egg and collection were preserved.");
+  }
+});
