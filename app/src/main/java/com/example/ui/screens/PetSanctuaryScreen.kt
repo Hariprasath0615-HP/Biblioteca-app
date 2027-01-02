@@ -187,7 +187,8 @@ fun PetSanctuaryScreen(
                                 EggRarityIllustration(
                                     rarity = hatchRarity,
                                     modifier = Modifier.size(132.dp).clickable(enabled = canTapEgg) { onTapEgg() }.testTag("egg_tap_target"),
-                                    element = hatchSpecies?.primaryElement()
+                                    element = hatchSpecies?.primaryElement(),
+                                    species = hatchSpecies
                                 )
                             } else {
                                 MagicalEggIllustration(
