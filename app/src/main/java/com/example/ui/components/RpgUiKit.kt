@@ -57,6 +57,12 @@ fun EggRarityIllustration(
         animationSpec = infiniteRepeatable(animation = tween(1800), repeatMode = RepeatMode.Reverse),
         label = "egg-idle-float-offset"
     )
+    val glowPulse by floatTransition.animateFloat(
+        initialValue = if (reducedMotion) 0.72f else 0.48f,
+        targetValue = if (reducedMotion) 0.72f else 0.92f,
+        animationSpec = infiniteRepeatable(animation = tween(1250), repeatMode = RepeatMode.Reverse),
+        label = "egg-rarity-glow-pulse"
+    )
     val (shellTop, shellBottom, accent, glow) = when (rarity) {
         PetRarity.COMMON -> listOf(Color(0xFFFFE7B8), Color(0xFFB97945), Color(0xFFFFF4D6), Color(0xFFE7A85C))
         PetRarity.UNCOMMON -> listOf(Color(0xFFD9F7D5), Color(0xFF4E9B70), Color(0xFFF2FFE7), Color(0xFF76D69A))
@@ -72,7 +78,7 @@ fun EggRarityIllustration(
         val eggW = w * 0.57f
         val eggH = h * 0.72f
         drawCircle(
-            brush = Brush.radialGradient(listOf(glow.copy(alpha = 0.42f), glow.copy(alpha = 0.08f), Color.Transparent), center = Offset(cx, cy), radius = w * 0.58f),
+            brush = Brush.radialGradient(listOf(glow.copy(alpha = glowPulse * 0.62f), glow.copy(alpha = glowPulse * 0.14f), Color.Transparent), center = Offset(cx, cy), radius = w * 0.58f),
             radius = w * 0.58f,
             center = Offset(cx, cy)
         )
@@ -94,6 +100,21 @@ fun EggRarityIllustration(
         drawOval(color = Color.White.copy(alpha = 0.55f), topLeft = Offset(cx - eggW * 0.24f, cy - eggH * 0.30f), size = Size(eggW * 0.12f, eggH * 0.20f))
         drawCircle(accent, radius = w * 0.035f, center = Offset(cx + eggW * 0.22f, cy - eggH * 0.12f))
         drawCircle(accent.copy(alpha = 0.75f), radius = w * 0.025f, center = Offset(cx - eggW * 0.20f, cy + eggH * 0.18f))
+        // High-rarity eggs receive a restrained magical sparkle; reduced-motion keeps it static.
+        if (rarity == PetRarity.EPIC || rarity == PetRarity.LEGENDARY) {
+            val sparkleAlpha = if (reducedMotion) 0.72f else glowPulse
+            val sparkleSize = if (rarity == PetRarity.LEGENDARY) w * 0.045f else w * 0.032f
+            val sparkles = listOf(
+                Offset(cx - eggW * 0.55f, cy - eggH * 0.22f),
+                Offset(cx + eggW * 0.53f, cy + eggH * 0.02f),
+                Offset(cx + eggW * 0.34f, cy - eggH * 0.43f)
+            )
+            sparkles.forEach { point ->
+                drawCircle(Color.White.copy(alpha = sparkleAlpha), radius = sparkleSize, center = point)
+                drawLine(Color.White.copy(alpha = sparkleAlpha), Offset(point.x - sparkleSize * 1.8f, point.y), Offset(point.x + sparkleSize * 1.8f, point.y), sparkleSize * 0.28f)
+                drawLine(Color.White.copy(alpha = sparkleAlpha), Offset(point.x, point.y - sparkleSize * 1.8f), Offset(point.x, point.y + sparkleSize * 1.8f), sparkleSize * 0.28f)
+            }
+        }
         when (rarity) {
             PetRarity.COMMON -> {
                 drawCircle(accent, w * 0.035f, Offset(cx, cy + eggH * 0.02f))
