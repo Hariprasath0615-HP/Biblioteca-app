@@ -25,11 +25,20 @@ fun StoreAndVaultScreen(
     user: UserAccount,
     storeItems: List<StoreItem>,
     activePet: OwnedPet?,
+    isVerifiedGod: Boolean,
     onBuyItem: (StoreItem) -> Unit,
     onExchangeGem: (GemType) -> Unit,
     onOpenMysteryChest: () -> Unit,
     onUseVaultItemOnPet: (String) -> Unit
 ) {
+    if (!isVerifiedGod && user.roleEnum() != UserRole.STUDENT) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.height(12.dp))
+            Text("Store access is reserved for Students and God.", style = MaterialTheme.typography.titleMedium)
+        }
+        return
+    }
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Market, 1 = Gems Exchange, 2 = Treasure Vault
     var selectedCategory by remember { mutableStateOf("All") }
     val categories = remember(storeItems) {
