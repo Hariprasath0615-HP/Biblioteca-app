@@ -337,7 +337,7 @@ test("Batched God gift claim, sparring match, and dungeon room enforce ownership
   );
 });
 
-test("All non-God users register strictly as PENDING STUDENT; God, Admins, and Librarians can change non-God roles", async () => {
+test("All non-God users register as PENDING STUDENT; Librarians verify and assign houses, Admins manage basic roles, and God manages privileged roles", async () => {
   await seedRoles();
   const now = new Date(Date.now() - 2000);
   const godDb = testEnv.authenticatedContext(GOD_UID, { email: "hariprasath0615@gmail.com", email_verified: true }).firestore();
@@ -445,10 +445,9 @@ test("All non-God users register strictly as PENDING STUDENT; God, Admins, and L
     })
   );
 
-  // Librarian can verify a student as STAFF, but cannot grant privileged marker access.
+  // Librarian can approve and assign a house to a Student, but cannot change roles.
   await assertSucceeds(
     libDb.collection("users").doc(studentUid).update({
-      role: "STAFF",
       houseId: "thornvale",
       approvalStatus: "APPROVED",
       updatedAt: new Date(Date.now() - 500),
@@ -456,8 +455,13 @@ test("All non-God users register strictly as PENDING STUDENT; God, Admins, and L
   );
   await assertSucceeds(
     libDb.collection("academy_profiles").doc(studentUid).update({
-      role: "STAFF",
       houseId: "thornvale",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(
+    libDb.collection("users").doc(studentUid).update({
+      role: "STAFF",
       updatedAt: new Date(Date.now() - 500),
     })
   );
