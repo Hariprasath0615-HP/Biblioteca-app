@@ -63,25 +63,31 @@ test("Store access is Student/God only and store catalogue management is God-onl
   const godDb = testEnv.authenticatedContext(GOD_UID, { email: "hariprasath0615@gmail.com", email_verified: true }).firestore();
 
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("store_items").doc("egg_common").set({
+      name: "Meadow Egg", effectType: "EGG_COMMON", stock: 10, enabled: true
+    });
     await ctx.firestore().collection("store_items").doc("food_normal").set({
-      name: "Starberry Biscuits", stock: 10, enabled: true
+      name: "Starberry Biscuits", effectType: "FOOD", stock: 10, enabled: true
     });
   });
 
   await assertSucceeds(studentDb.collection("store_items").get());
-  await assertSucceeds(studentDb.collection("store_items").doc("food_normal").update({
+  await assertSucceeds(studentDb.collection("store_items").doc("egg_common").update({
     stock: 9, updatedAt: new Date(Date.now() - 500)
   }));
-  await assertFails(studentDb.collection("store_items").doc("food_normal").update({ name: "Student Edited" }));
+  await assertFails(studentDb.collection("store_items").doc("egg_common").update({ name: "Student Edited" }));
+  await assertFails(studentDb.collection("store_items").doc("food_normal").update({
+    stock: 9, updatedAt: new Date(Date.now() - 500)
+  }));
   await assertFails(studentDb.collection("store_items").doc("student_created").set({ name: "No" }));
   await assertFails(studentDb.collection("store_items").doc("food_normal").delete());
 
   await assertFails(librarianDb.collection("store_items").get());
   await assertFails(adminDb.collection("store_items").get());
-  await assertFails(librarianDb.collection("store_items").doc("food_normal").update({ stock: 8 }));
-  await assertFails(adminDb.collection("store_items").doc("food_normal").delete());
+  await assertFails(librarianDb.collection("store_items").doc("egg_common").update({ stock: 8 }));
+  await assertFails(adminDb.collection("store_items").doc("egg_common").delete());
 
-  await assertSucceeds(godDb.collection("store_items").doc("food_normal").update({ name: "God Edited" }));
+  await assertSucceeds(godDb.collection("store_items").doc("egg_common").update({ name: "God Edited" }));
   await assertSucceeds(godDb.collection("store_items").doc("god_created").set({ name: "God Item" }));
   await assertSucceeds(godDb.collection("store_items").doc("god_created").delete());
 });
