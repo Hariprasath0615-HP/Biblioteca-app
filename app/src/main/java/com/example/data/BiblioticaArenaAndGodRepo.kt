@@ -476,19 +476,22 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         }
     }
 
-    suspend fun createDungeonRoom(user: UserAccount, myPet: OwnedPet, realm: DungeonRealm, monster: MonsterType, difficulty: String): Result<String> {
+    suspend fun createDungeonRoom(user: UserAccount, myPet: OwnedPet, realm: DungeonRealm, boss: BossMonster, difficulty: String): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
 
         val uid = base.requireUserId()
         if (difficulty !in setOf("Normal", "Heroic", "Mythic")) {
             return Result.failure(IllegalArgumentException("Difficulty must be Normal, Heroic, or Mythic."))
         }
+        if (boss.realm != realm) {
+            return Result.failure(IllegalArgumentException("Choose a guardian belonging to the selected realm."))
+        }
         val mult = when (difficulty) {
             "Heroic" -> 1.5
             "Mythic" -> 2.1
             else -> 1.0
         }
-        val maxHp = (monster.baseHp * mult).toLong()
+        val maxHp = (boss.baseHp * mult).toLong()
         val roomRef = db.collection("dungeon_rooms").document()
         return try {
             roomRef.set(
@@ -497,19 +500,22 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     "dungeonId" to realm.name,
                     "dungeonName" to realm.title,
                     "difficulty" to difficulty,
-                    "monsterName" to monster.label,
-                    "monsterType" to monster.name,
+                    "monsterName" to boss.name,
+                    "bossId" to boss.id,
+                    "bossElement" to boss.element.name,
+                    "bossPhase" to "AWAKENED",
+                    "monsterType" to boss.legacyMonsterType.name,
                     "monsterLevel" to (if (difficulty == "Mythic") 15L else if (difficulty == "Heroic") 8L else 3L),
                     "monsterHp" to maxHp,
                     "monsterMaxHp" to maxHp,
-                    "monsterAttack" to (monster.baseAtk * mult).toLong(),
-                    "monsterDefence" to (monster.baseDef * mult).toLong(),
+                    "monsterAttack" to (boss.baseAttack * mult).toLong(),
+                    "monsterDefence" to (boss.baseDefence * mult).toLong(),
                     "memberUids" to listOf(uid),
                     "partyMembers" to listOf("${user.displayName} (${myPet.nickname} ★${myPet.stars})"),
                     "rewardClaimedUids" to emptyList<String>(),
                     "status" to "WAITING",
                     "turnIndex" to 0L,
-                    "battleLog" to listOf("Expedition opened in ${realm.title}! Seeking 2-4 companions (or launch co-op)."),
+                    "battleLog" to listOf("${boss.name}, ${boss.title}, has awakened in ${realm.title}! ${boss.signatureAbility} is its signature attack. Seeking 2-4 companions."),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -556,8 +562,11 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         }
     }
 
-    suspend fun startOrStrikeDungeon(user: UserAccount, myPet: OwnedPet, room: DungeonRoom, isSpecial: Boolean): Result<String> {
+    suspend fun startOrStrikeDungeon(user: UserAccount, myPet: OwnedPet, room: DungeonRoom, abilityId: String): Result<String> {
         if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
+        if (abilityId !in setOf("basic", "elemental", "technique", "ultimate")) {
+            return Result.failure(IllegalArgumentException("Unknown companion ability."))
+        }
         val uid = base.requireUserId()
         return try {
             val roomRef = db.collection("dungeon_rooms").document(room.id)
@@ -572,22 +581,64 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                 }
                 val bossHp = snap.getLong("monsterHp") ?: 0L
                 val bossDefence = snap.getLong("monsterDefence") ?: 0L
+                val bossMaxHp = (snap.getLong("monsterMaxHp") ?: bossHp).coerceAtLeast(1L)
                 if (bossHp <= 0L) throw IllegalStateException("This guardian has already been defeated.")
+
+                val species = CreatureCatalog.getById(myPet.creatureId.toInt().coerceIn(1, CreatureCatalog.TOTAL_CREATURES))
+                val selectedAbility = species.abilityKit().firstOrNull { it.id == abilityId }
+                val abilityMultiplier = when (abilityId) {
+                    "basic" -> 0.95
+                    else -> selectedAbility?.powerMultiplier ?: 1.25
+                }
+                val abilityName = when (abilityId) {
+                    "basic" -> "Basic Strike"
+                    else -> selectedAbility?.name ?: "Elemental Strike"
+                }
+                val bossId = snap.getString("bossId").orEmpty()
+                val boss = BossCatalog.getById(bossId)
+                val petElement = species.primaryElement()
+                val elementalFactor = when {
+                    boss == null -> 1.0
+                    petElement.isStrongAgainst(boss.element) -> 1.22
+                    boss.element.isStrongAgainst(petElement) -> 0.84
+                    else -> 1.0
+                }
                 val partySize = max(1, members.size)
                 val teamFactor = if (partySize >= 2) partySize else 2
-                val rawStrike = max(18L, (myPet.power * (if (isSpecial) 3L else 2L) + teamFactor * 6L) - (bossDefence / 3L))
+                val rawStrike = max(
+                    18L,
+                    ((myPet.power.toDouble() * 2.0 * abilityMultiplier + teamFactor * 6.0 - bossDefence / 3.0) * elementalFactor).toLong()
+                )
                 val nextHp = max(0L, bossHp - rawStrike)
-                val logs = ((snap.get("battleLog") as? List<*>)?.filterIsInstance<String>().orEmpty() +
-                    "${myPet.nickname} & party struck ${room.monsterName} for $rawStrike damage!").takeLast(40)
+                val logs = (snap.get("battleLog") as? List<*>)?.filterIsInstance<String>().orEmpty().toMutableList()
+                val matchupNote = when {
+                    elementalFactor > 1.0 -> " Elemental advantage!"
+                    elementalFactor < 1.0 -> " The guardian resists this element."
+                    else -> ""
+                }
+                logs.add("${myPet.nickname} used $abilityName (${petElement.label}) and dealt $rawStrike damage!$matchupNote")
+
+                var nextPhase = snap.getString("bossPhase").orEmpty().ifBlank { "AWAKENED" }
+                if (bossMaxHp > 1L && bossHp * 100L > bossMaxHp * 70L && nextHp * 100L <= bossMaxHp * 70L) {
+                    nextPhase = "RAMPAGE"
+                    logs.add("${room.monsterName} enters its RAMPAGE phase! Its elemental aura surges and its attacks grow more dangerous.")
+                }
+                if (bossMaxHp > 1L && bossHp * 100L > bossMaxHp * 30L && nextHp * 100L <= bossMaxHp * 30L) {
+                    nextPhase = "LAST_STAND"
+                    logs.add("${room.monsterName} begins its LAST STAND! The arena fractures around its signature power.")
+                }
+
                 val nextStatus = if (nextHp <= 0L) "VICTORY" else "IN_BATTLE"
-                tx.update(roomRef, mapOf(
+                val updates = mutableMapOf<String, Any>(
                     "monsterHp" to nextHp,
+                    "bossPhase" to nextPhase,
                     "status" to nextStatus,
                     "turnIndex" to ((snap.getLong("turnIndex") ?: 0L) + 1L),
-                    "battleLog" to if (nextStatus == "VICTORY") logs + "Victory! ${room.monsterName} was vanquished!" else logs,
+                    "battleLog" to (if (nextStatus == "VICTORY") logs + "Victory! ${room.monsterName} was vanquished!" else logs).takeLast(40),
                     "updatedAt" to FieldValue.serverTimestamp()
-                ))
-                if (nextStatus == "VICTORY") "Boss defeated! Claim your treasure!" else "Dealt $rawStrike damage!"
+                )
+                tx.update(roomRef, updates)
+                if (nextStatus == "VICTORY") "Boss defeated! Claim your treasure!" else "Dealt $rawStrike damage with $abilityName."
             }.await()
             Result.success(result)
         } catch (e: CancellationException) {
