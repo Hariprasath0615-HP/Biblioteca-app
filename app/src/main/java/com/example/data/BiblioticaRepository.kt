@@ -668,28 +668,51 @@ suspend fun requestBorrowBook(
 
 
 
-    suspend fun joinBookWaitlist(user: UserAccount, book: Book): Result<Unit> {
-        val uid = requireUserId()
-        val waitRef = db.collection("book_waitlist").document("${book.id}_$uid")
-        return try {
-            waitRef.set(
-                mapOf(
-                    "userId" to uid,
-                    "userName" to user.displayName,
-                    "bookId" to book.id,
-                    "bookTitle" to book.title,
-                    "notified" to false,
-                    "createdAt" to FieldValue.serverTimestamp()
+    
+suspend fun joinBookWaitlist(
+    user: UserAccount,
+    book: Book
+): Result<Unit> {
+    val uid = requireUserId()
+
+    val waitRef = db.collection("book_waitlist")
+        .document("${book.id}_$uid")
+
+    return try {
+        db.runTransaction { transaction ->
+
+            val existingSnapshot = transaction.get(waitRef)
+
+            if (existingSnapshot.exists()) {
+                throw IllegalStateException(
+                    "You are already on the waiting list for this book."
                 )
-            ).await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, waitRef.path)
-            Result.failure(e)
-        }
+            }
+
+            val payload = mapOf(
+                "userId" to uid,
+                "userName" to user.displayName,
+                "bookId" to book.id,
+                "bookTitle" to book.title,
+                "notified" to false,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+
+            transaction.set(waitRef, payload)
+
+            true
+        }.await()
+
+        Result.success(Unit)
+
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, waitRef.path)
+        Result.failure(e)
     }
+}
+
 
     // --- EGG HATCHING (TAPPING ONLY: MAX 20/DAY, HATCHES AT 140 TAPS) ---
     
