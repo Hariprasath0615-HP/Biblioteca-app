@@ -78,13 +78,53 @@ fun AcademyWorldScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            RpgPageHero(
-                eyebrow = "THE PORTAL IS OPEN",
-                title = "Academy World",
-                subtitle = "Your house, companions, books and quests meet here.",
-                icon = Icons.Filled.Castle,
-                accent = MutedGold
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(238.dp)
+                    .clip(RoundedCornerShape(28.dp))
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.img_academy_world),
+                    contentDescription = "Bibliotica fantasy academy realm",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(Color(0x22120B28), Color(0x5520183D), Color(0xEE171126))
+                        )
+                    )
+                )
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart).padding(18.dp)
+                ) {
+                    Surface(
+                        color = Color(0xCC2B2147),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.75f))
+                    ) {
+                        Text(
+                            "✦  REALM HUB  ✦",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            color = MutedGold,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Welcome to your world",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "Explore realms. Raise companions. Write your legend.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFE8DDFB)
+                    )
+                }
+            }
         }
 
         // Top RPG Scholar Banner + Currency
