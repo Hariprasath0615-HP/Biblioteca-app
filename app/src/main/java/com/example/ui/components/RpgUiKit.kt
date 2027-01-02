@@ -716,6 +716,76 @@ fun HouseCrestBadge(houseId: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+
+@Composable
+fun RpgCinematicAtmosphere(modifier: Modifier = Modifier, intensity: Float = 0.72f) {
+    val reducedMotion = LocalReducedMotion.current
+    val transition = rememberInfiniteTransition(label = "cinematic-atmosphere")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = if (reducedMotion) 0f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (reducedMotion) 1 else 7200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "cinematic-phase"
+    )
+    Canvas(modifier = modifier) {
+        val power = intensity.coerceIn(0f, 1f)
+        val w = size.width
+        val h = size.height
+        // Cool shadows and warm highlights provide a restrained colour grade.
+        drawRect(brush = Brush.verticalGradient(
+            0f to Color(0xFF263B70).copy(alpha = 0.10f * power),
+            0.48f to Color.Transparent,
+            1f to Color(0xFF160D2B).copy(alpha = 0.20f * power)
+        ))
+        drawRect(brush = Brush.linearGradient(
+            listOf(Color(0xFFFFD58A).copy(alpha = 0.055f * power), Color.Transparent, Color(0xFF9B78FF).copy(alpha = 0.045f * power)),
+            start = Offset.Zero, end = Offset(w, h)
+        ))
+        // Layered translucent shafts create a volumetric-light impression.
+        val drift = if (reducedMotion) 0f else phase * w * 0.045f
+        for (i in 0..3) {
+            val x = w * (0.12f + i * 0.235f) + drift
+            val beam = Path().apply {
+                moveTo(x, 0f); lineTo(x + w * 0.075f, 0f)
+                lineTo(x + w * 0.30f, h); lineTo(x + w * 0.19f, h); close()
+            }
+            drawPath(beam, Brush.linearGradient(
+                listOf(Color(0xFFFFE7B0).copy(alpha = 0.075f * power), Color(0xFFB6A0FF).copy(alpha = 0.012f * power), Color.Transparent),
+                start = Offset(x, 0f), end = Offset(x + w * 0.24f, h)
+            ))
+        }
+        // Procedural motes share a single Canvas pass for low-overhead rendering.
+        for (i in 0 until 22) {
+            val x = ((i * 0.6180339f) % 1f) * w
+            val baseY = ((i * 0.381966f) % 1f) * h
+            val travel = if (reducedMotion) 0f else phase * h * (0.025f + (i % 4) * 0.009f)
+            val y = (baseY - travel + h) % h
+            val radius = (1.4f + (i % 3) * 0.75f) * density
+            val tint = if (i % 3 == 0) Color(0xFFFFD978) else Color(0xFFB9D5FF)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(tint.copy(alpha = 0.34f * power), tint.copy(alpha = 0.07f * power), Color.Transparent),
+                    center = Offset(x, y), radius = radius * 4.2f
+                ),
+                radius = radius * 4.2f, center = Offset(x, y)
+            )
+            drawCircle(tint.copy(alpha = 0.52f * power), radius, Offset(x, y))
+        }
+        // Soft emissive-style bloom behind the focal scene.
+        val bloomRadius = maxOf(w, h) * 0.58f
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFFD978).copy(alpha = 0.12f * power), Color(0xFF9C7BFF).copy(alpha = 0.035f * power), Color.Transparent),
+                center = Offset(w * 0.52f, h * 0.46f), radius = bloomRadius
+            ),
+            radius = bloomRadius, center = Offset(w * 0.52f, h * 0.46f)
+        )
+    }
+}
+
 fun EmptyStateRpg(
     animal: MessengerAnimal,
     title: String,
