@@ -59,16 +59,22 @@ fun HouseHallScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RpgCard(containerColor = houseColor(user.houseId).copy(alpha = 0.12f), borderColor = houseColor(user.houseId)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("Academy House Hall", style = MaterialTheme.typography.headlineSmall)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HouseCrestBadge(user.houseId)
-                            Text("Your Points: ${user.housePoints}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RpgPageHero(
+                    eyebrow = "FOUR HOUSES • ONE ACADEMY",
+                    title = "Academy House Hall",
+                    subtitle = "Compete together, earn points and shape your house legacy.",
+                    icon = Icons.Filled.Shield,
+                    accent = houseColor(user.houseId)
+                )
+                RpgCard(containerColor = houseColor(user.houseId).copy(alpha = 0.12f), borderColor = houseColor(user.houseId)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HouseCrestBadge(user.houseId)
+                        Column {
+                            Text("Your House Standing", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${user.housePoints} points", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Icon(Icons.Filled.Shield, contentDescription = null, tint = houseColor(user.houseId), modifier = Modifier.size(34.dp))
                 }
             }
         }
@@ -271,15 +277,13 @@ fun CalendarObservatoryScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RpgCard(containerColor = PowderBlue.copy(alpha = 0.55f), borderColor = ArcaneBlue) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Monthly Calendar Observatory", style = MaterialTheme.typography.headlineSmall)
-                        Text("Tap any date to inspect book deadlines, competitions, and academy events.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = ArcaneBlue, modifier = Modifier.size(32.dp))
-                }
-            }
+            RpgPageHero(
+                eyebrow = "TIME • EVENTS • DEADLINES",
+                title = "Calendar Observatory",
+                subtitle = "${monthLabel} • ${monthEvents.size} academy events and book deadlines",
+                icon = Icons.Filled.CalendarMonth,
+                accent = ArcaneBlue
+            )
         }
 
         // Interactive Monthly Calendar Grid
