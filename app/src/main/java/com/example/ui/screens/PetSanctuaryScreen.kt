@@ -55,7 +55,6 @@ fun PetSanctuaryScreen(
     var reaction by remember { mutableStateOf(PetReaction.IDLE) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var nicknameDraft by remember { mutableStateOf("") }
-    var selectedStarterId by remember { mutableIntStateOf(1) }
 
     LaunchedEffect(reaction) {
         if (reaction != PetReaction.IDLE) {
@@ -181,22 +180,13 @@ fun PetSanctuaryScreen(
                     Text("Active Tap Days: ${user.eggTapDays}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
 
-                    Text("Choose Your Starter Resonance", style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(CreatureCatalog.starterPool()) { sp ->
-                            Surface(
-                                modifier = Modifier.clickable { selectedStarterId = sp.id },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selectedStarterId == sp.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.5.dp, if (selectedStarterId == sp.id) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            ) {
-                                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    MonsterIllustration(sp, modifier = Modifier.size(54.dp))
-                                    Text(sp.name, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
+                    RpgCard(modifier = Modifier.fillMaxWidth(), borderColor = MutedGold) {
+                        Text("A Surprise Companion Awaits!", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Your hatch result is rolled securely when the egg opens. Every rarity has its own discovery odds, and you cannot choose or preview the creature beforehand.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
@@ -220,7 +210,7 @@ fun PetSanctuaryScreen(
                             text = "Hatch Egg",
                             icon = Icons.Filled.AutoAwesome,
                             enabled = tapReady || isVerifiedGod,
-                            onClick = { onHatchEgg(selectedStarterId, nicknameDraft, isVerifiedGod) },
+                            onClick = { onHatchEgg(0, nicknameDraft, isVerifiedGod) },
                             modifier = Modifier.weight(1f),
                             containerColor = ForestSage,
                             testTag = "hatch_egg_button"
@@ -229,7 +219,7 @@ fun PetSanctuaryScreen(
                     if (!tapReady && !isVerifiedGod) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Tap your Magical Egg up to 20 times per day. Once you reach 140 total taps, it hatches into your starter pet!",
+                            "Tap your Magical Egg up to 20 times per day. At 140 taps, your surprise companion is ready to hatch!",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
