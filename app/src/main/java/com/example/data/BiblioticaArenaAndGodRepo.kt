@@ -604,6 +604,9 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         val uid = base.requireUserId()
         if (gift.status != "PENDING") return Result.failure(IllegalStateException("This gift has already been claimed or revoked."))
         if (gift.recipientUserId != uid) return Result.failure(IllegalStateException("This gift belongs to another scholar."))
+        if (!base.isVerifiedGodSession() && user.roleEnum() != UserRole.STUDENT) {
+            return Result.failure(SecurityException("Only Students can claim pets, currency, gems or consumable gifts."))
+        }
 
         return try {
             val batch = db.batch()
@@ -1120,14 +1123,22 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
-            batch.update(
-                db.collection("academy_profiles").document(target.authUid),
-                mapOf(
-                    "role" to newRole.name,
-                    "houseId" to resolvedHouse,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+            val profileUpdates = mutableMapOf<String, Any>(
+                "role" to newRole.name,
+                "houseId" to resolvedHouse,
+                "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (newRole == UserRole.STAFF || newRole == UserRole.LIBRARIAN || newRole == UserRole.ADMIN) {
+                profileUpdates.putAll(mapOf(
+                    "activePetName" to "",
+                    "activeCreatureId" to 0L,
+                    "activePetStage" to PetStage.BABY.name,
+                    "activePetStars" to 1L,
+                    "activePetPower" to 10L,
+                    "activePetDefence" to 10L
+                ))
+            }
+            batch.update(db.collection("academy_profiles").document(target.authUid), profileUpdates)
             // Role-marker collections are privileged. Only the verified God flow
             // may create or remove these documents; librarian verification only
             // approves STUDENT/STAFF accounts and never writes role markers.
@@ -1339,15 +1350,21 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
         if (!base.isVerifiedGodSession()) return Result.failure(SecurityException("Only the verified God account can perform this action."))
         return try {
             val batch = db.batch()
-            batch.update(
-                db.collection("users").document(target.authUid),
-                mapOf(
-                    "goldCoins" to max(0L, target.goldCoins + goldDelta),
-                    "silverCoins" to max(0L, target.silverCoins + silverDelta),
-                    "housePoints" to max(0L, target.housePoints + housePointsDelta),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
+            val balanceUpdates = mutableMapOf<String, Any>(
+                "housePoints" to max(0L, target.housePoints + housePointsDelta),
+                "updatedAt" to FieldValue.serverTimestamp()
             )
+            if (target.roleEnum() == UserRole.STUDENT || target.roleEnum() == UserRole.GOD) {
+                balanceUpdates["goldCoins"] = max(0L, target.goldCoins + goldDelta)
+                balanceUpdates["silverCoins"] = max(0L, target.silverCoins + silverDelta)
+            } else {
+                balanceUpdates["goldCoins"] = 0L
+                balanceUpdates["silverCoins"] = 0L
+                balanceUpdates["gems"] = emptyMap<String, Long>()
+                balanceUpdates["inventory"] = emptyMap<String, Long>()
+                balanceUpdates["hasInitialEgg"] = false
+            }
+            batch.update(db.collection("users").document(target.authUid), balanceUpdates)
             batch.update(
                 db.collection("academy_profiles").document(target.authUid),
                 mapOf(
