@@ -26,71 +26,86 @@ class BiblioticaViewModel(
     val favouriteCreatures: StateFlow<Set<Int>> = _favouriteCreatures.asStateFlow()
 
     val isVerifiedGod: StateFlow<Boolean> = repo.observeIsGodAccount(currentUserId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), repo.isVerifiedGodSession())
+        .catch { err ->
+            if (err is CancellationException) throw err
+            Log.w(TAG, "Unable to observe verified God status; using current session state", err)
+            emit(repo.isVerifiedGodSession())
+        }
+        .distinctUntilChanged()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000L),
+            repo.isVerifiedGodSession()
+        )
 
     val userState: StateFlow<UiState<UserAccount?>> = repo.observeUserAccount(currentUserId)
         .map<UserAccount?, UiState<UserAccount?>> { UiState.Success(it) }
         .catch { err ->
-            val fs = unwrapFirestore(err) ?: if (err is CancellationException) throw err else err
-            Log.w(TAG, "Error observing user", fs)
-            emit(UiState.Error(fs.message ?: "Unable to load scholar profile"))
+            if (err is CancellationException) throw err
+            val cause = unwrapFirestore(err) ?: err
+            Log.w(TAG, "Error observing user", cause)
+            emit(UiState.Error(cause.message ?: "Unable to load scholar profile"))
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
     val pets: StateFlow<List<OwnedPet>> = repo.observeOwnedPets(currentUserId)
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("owned pets")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val inbox: StateFlow<List<InboxMessage>> = repo.observeInbox(currentUserId)
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("inbox")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val myGodGifts: StateFlow<List<GodGift>> = repo.observeMyPendingGifts(currentUserId)
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("pending God gifts")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val houses: StateFlow<List<House>> = repo.observeHouses()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("houses")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val academyProfiles: StateFlow<List<AcademyProfile>> = repo.observeAcademyProfiles()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("academy profiles")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val books: StateFlow<List<Book>> = repo.observeBooks()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("books")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val myBorrows: StateFlow<List<BorrowRecord>> = repo.observeMyBorrowRecords(currentUserId)
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("borrow records")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val announcements: StateFlow<List<Announcement>> = repo.observeAnnouncements()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("announcements")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val storeItems: StateFlow<List<StoreItem>> = repo.observeStoreItems()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("store items")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val sparringMatches: StateFlow<List<SparringMatch>> = repo.observeSparringMatches(currentUserId)
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("sparring matches")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val dungeonRooms: StateFlow<List<DungeonRoom>> = repo.observeDungeonRooms()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("dungeon rooms")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val assignments: StateFlow<List<HouseAssignment>> = repo.observeAssignments()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("house assignments")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val calendarEvents: StateFlow<List<CalendarEvent>> = repo.observeCalendarEvents()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .withListFallback("calendar events")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val appConfig: StateFlow<AppConfig> = repo.observeAppConfig()
-        .catch { err -> if (unwrapFirestore(err) == null && err is CancellationException) throw err }
+        .catch { err ->
+            if (err is CancellationException) throw err
+            Log.w(TAG, "Unable to observe app configuration; using defaults", err)
+            emit(AppConfig())
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), AppConfig())
 
     private val isPrivilegedStaffFlow: Flow<Boolean> = combine(userState, isVerifiedGod) { uState, god ->
@@ -100,32 +115,37 @@ class BiblioticaViewModel(
 
     val staffAllUsers: StateFlow<List<UserAccount>> = isPrivilegedStaffFlow
         .flatMapLatest { allowed ->
-            if (allowed) repo.observeAllUsersForStaff().catch { emit(emptyList()) } else flowOf(emptyList())
+            if (allowed) repo.observeAllUsersForStaff().withListFallback("staff user directory")
+            else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val staffAllBorrows: StateFlow<List<BorrowRecord>> = isPrivilegedStaffFlow
         .flatMapLatest { allowed ->
-            if (allowed) repo.observeAllBorrowRecords().catch { emit(emptyList()) } else flowOf(emptyList())
+            if (allowed) repo.observeAllBorrowRecords().withListFallback("staff borrow records")
+            else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val auditLogs: StateFlow<List<AuditLogEntry>> = isPrivilegedStaffFlow
         .flatMapLatest { allowed ->
-            if (allowed) repo.observeAuditLogs().catch { emit(emptyList()) } else flowOf(emptyList())
+            if (allowed) repo.observeAuditLogs().withListFallback("staff audit logs")
+            else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    // Strictly isolated Secret God streams (NEVER subscribed for normal or Admin users)
+    // Secret God streams remain isolated: they are subscribed to only for a verified God session.
     val godAllGifts: StateFlow<List<GodGift>> = isVerifiedGod
         .flatMapLatest { god ->
-            if (god) arenaRepo.observeAllGodGifts().catch { emit(emptyList()) } else flowOf(emptyList())
+            if (god) arenaRepo.observeAllGodGifts().withListFallback("God gift directory")
+            else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val godAuditLogs: StateFlow<List<AuditLogEntry>> = isVerifiedGod
         .flatMapLatest { god ->
-            if (god) arenaRepo.observeGodAuditLogs().catch { emit(emptyList()) } else flowOf(emptyList())
+            if (god) arenaRepo.observeGodAuditLogs().withListFallback("God audit logs")
+            else flowOf(emptyList())
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
@@ -138,32 +158,52 @@ class BiblioticaViewModel(
     }
 
     fun toggleFavouriteCreature(id: Int) {
-        _favouriteCreatures.update { set ->
-            if (id in set) set - id else set + id
+        if (id <= 0) return
+        _favouriteCreatures.update { current ->
+            if (id in current) current - id else current + id
         }
     }
 
-    fun runAction(block: suspend () -> Result<Any>, successFallback: String = "Done!") {
+    fun runAction(
+        block: suspend () -> Result<Any>,
+        successFallback: String = "Done!"
+    ) {
         viewModelScope.launch {
-            val res = try {
+            val result = try {
                 block()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 Log.e(TAG, "Unexpected error in runAction", e)
                 Result.failure(e)
             }
-            res.onSuccess { value ->
-                val msg = (value as? String)?.takeIf { it.isNotBlank() } ?: successFallback
-                _bannerMessage.value = true to msg
-            }.onFailure { err ->
-                _bannerMessage.value = false to (err.localizedMessage ?: "Action failed")
+
+            result.onSuccess { value ->
+                val message = (value as? String)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: successFallback
+                _bannerMessage.value = true to message
+            }.onFailure { error ->
+                Log.e(TAG, "Bibliotica action failed", error)
+                _bannerMessage.value = false to (
+                    error.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Action failed. Please try again."
+                    )
             }
         }
     }
 
+    private fun <T> Flow<List<T>>.withListFallback(streamName: String): Flow<List<T>> =
+        catch { err ->
+            if (err is CancellationException) throw err
+            Log.w(TAG, "Unable to observe $streamName", err)
+            emit(emptyList())
+        }
+
     private fun unwrapFirestore(err: Throwable): FirebaseFirestoreException? =
-        generateSequence(err) { it.cause }.filterIsInstance<FirebaseFirestoreException>().firstOrNull()
+        generateSequence(err) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
 
     private companion object {
         const val TAG = "BiblioticaVM"
