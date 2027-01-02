@@ -17,6 +17,9 @@ import kotlin.random.Random
 class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     private val db = base.db
 
+    private fun canUseGame(user: UserAccount): Boolean =
+        base.isVerifiedGodSession() || user.roleEnum() == UserRole.STUDENT
+
     private fun longMap(snapshot: DocumentSnapshot, field: String): MutableMap<String, Long> {
         val raw = snapshot.get(field) as? Map<*, *> ?: emptyMap<Any, Any>()
         return raw.entries.mapNotNull { (key, value) ->
@@ -28,6 +31,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     // --- DAILY LOGIN REWARDS ---
     suspend fun claimDailyLoginReward(user: UserAccount): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Game rewards are available only to Students and God."))
+
         val uid = base.requireUserId()
         val today = base.todayIso()
         val userRef = db.collection("users").document(uid)
@@ -82,6 +87,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     // --- MAGICAL STORE & GEM EXCHANGE (NO PETS SOLD) ---
     suspend fun purchaseStoreItem(user: UserAccount, item: StoreItem): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Store access is available only to Students and God."))
+
         val uid = base.requireUserId()
         if (item.id.isBlank() || item.goldCost < 0L || item.silverCost < 0L || item.gemCost < 0L) {
             return Result.failure(IllegalArgumentException("Store item details are invalid."))
@@ -155,6 +162,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun exchangeGemForCoins(user: UserAccount, gem: GemType, qty: Long = 1L): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Game currency is available only to Students and God."))
+
         val uid = base.requireUserId()
         if (qty <= 0L || qty > 100000L) return Result.failure(IllegalArgumentException("Choose a valid exchange quantity."))
         val goldGain = (gem.rarity.ordinal + 1L) * 12L * qty
@@ -186,6 +195,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun openMysteryChest(user: UserAccount): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Game items are available only to Students and God."))
+
         val uid = base.requireUserId()
         val gem = GemType.entries.random()
         val gold = Random.nextLong(20L, 55L)
@@ -222,6 +233,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     // --- PET SPARRING ARENA ---
     suspend fun sendSparringChallenge(user: UserAccount, myPet: OwnedPet, opponent: AcademyProfile, dailyLimit: Long): Result<Unit> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Pet Arena is available only to Students and God."))
+
         val uid = base.requireUserId()
         if (opponent.authUid.isBlank() || opponent.authUid == uid) {
             return Result.failure(IllegalArgumentException("Choose another valid academy scholar."))
@@ -309,6 +322,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun performSparringMove(user: UserAccount, myPet: OwnedPet?, match: SparringMatch, specialAbility: Boolean): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Pet Arena is available only to Students and God."))
+
     val uid = base.requireUserId()
 
     if (uid != match.challengerUid) {
@@ -427,6 +442,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
 
     // --- COOPERATIVE DUNGEONS (2-4 PLAYERS, 8 REALMS, 8 MONSTER TYPES) ---
     suspend fun createDungeonRoom(user: UserAccount, myPet: OwnedPet, realm: DungeonRealm, monster: MonsterType, difficulty: String): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
+
         val uid = base.requireUserId()
         if (difficulty !in setOf("Normal", "Heroic", "Mythic")) {
             return Result.failure(IllegalArgumentException("Difficulty must be Normal, Heroic, or Mythic."))
@@ -472,6 +489,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun joinDungeonRoom(user: UserAccount, myPet: OwnedPet, room: DungeonRoom): Result<Unit> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
+
         val uid = base.requireUserId()
         if (uid in room.memberUids) return Result.success(Unit)
         if (room.memberUids.size >= 4) return Result.failure(IllegalStateException("Party is full (4/4)."))
@@ -494,6 +513,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun startOrStrikeDungeon(user: UserAccount, myPet: OwnedPet, room: DungeonRoom, isSpecial: Boolean): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon World is available only to Students and God."))
+
         val uid = base.requireUserId()
         val partySize = max(1, room.memberUids.size)
         val teamFactor = if (partySize >= 2) partySize else 2 // Ally NPC spirit assists solo scholar if needed
@@ -522,6 +543,8 @@ class BiblioticaArenaAndGodRepo(private val base: BiblioticaRepository) {
     }
 
     suspend fun claimDungeonVictoryRewards(user: UserAccount, myPet: OwnedPet?, room: DungeonRoom): Result<String> {
+        if (!canUseGame(user)) return Result.failure(SecurityException("Dungeon rewards are available only to Students and God."))
+
         val uid = base.requireUserId()
         if (room.status != "VICTORY") return Result.failure(IllegalStateException("Dungeon not yet cleared."))
         if (uid in room.rewardClaimedUids) return Result.failure(IllegalStateException("Rewards already claimed for this expedition."))
