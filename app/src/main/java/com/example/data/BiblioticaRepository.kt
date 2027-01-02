@@ -1086,6 +1086,103 @@ suspend fun hatchInitialEgg(
 
 
 
+    suspend fun openRarityChest(user: UserAccount, chestId: String): Result<String> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Store access is reserved for Students and God."))
+        if (!chestId.matches(Regex("^chest_(common|uncommon|rare|epic|legendary)$"))) {
+            return Result.failure(IllegalArgumentException("Choose a valid rarity chest."))
+        }
+        return try {
+            val response = com.google.firebase.functions.FirebaseFunctions.getInstance("us-central1")
+                .getHttpsCallable("openRarityChest")
+                .call(mapOf("chestId" to chestId))
+                .await()
+            val data = response.data as? Map<*, *> ?: throw IllegalStateException("The chest response was invalid.")
+            val eggId = data["eggId"] as? String ?: throw IllegalStateException("The chest did not return an egg.")
+            Result.success("Chest opened! A " + eggId.removePrefix("egg_").lowercase() + " creature egg is now in your Vault.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun beginPurchasedEggHatch(user: UserAccount, eggId: String): Result<String> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
+        if (!eggId.matches(Regex("^egg_(common|uncommon|rare|epic|legendary)$"))) {
+            return Result.failure(IllegalArgumentException("Choose a valid creature egg."))
+        }
+        return try {
+            val response = com.google.firebase.functions.FirebaseFunctions.getInstance("us-central1")
+                .getHttpsCallable("beginPurchasedEggHatch")
+                .call(mapOf("eggId" to eggId))
+                .await()
+            val data = response.data as? Map<*, *> ?: throw IllegalStateException("The incubation response was invalid.")
+            val rarity = data["rarity"] as? String ?: eggId.removePrefix("egg_").uppercase()
+            Result.success("Your " + rarity.lowercase() + " egg is resting in the bird nest. Begin tapping to hatch it!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun useHatchingBooster(user: UserAccount): Result<String> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Hatching boosters are reserved for Students and God."))
+        return try {
+            val response = com.google.firebase.functions.FirebaseFunctions.getInstance("us-central1")
+                .getHttpsCallable("useHatchingBooster")
+                .call(emptyMap<String, Any>())
+                .await()
+            val data = response.data as? Map<*, *> ?: throw IllegalStateException("The booster response was invalid.")
+            val taps = (data["requiredTaps"] as? Number)?.toLong() ?: 140L
+            val boosts = (data["boosters"] as? Number)?.toLong() ?: 1L
+            Result.success("Hatching booster applied! " + taps + " taps required (" + boosts + "/4 boosters).")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun completePurchasedEggHatch(user: UserAccount, nickname: String): Result<OwnedPet> {
+        if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
+        val uid = requireUserId()
+        val cleanNick = nickname.trim().take(40)
+        return try {
+            val response = com.google.firebase.functions.FirebaseFunctions.getInstance("us-central1")
+                .getHttpsCallable("completePurchasedEggHatch")
+                .call(mapOf("nickname" to cleanNick))
+                .await()
+            val root = response.data as? Map<*, *> ?: throw IllegalStateException("The hatch service returned an invalid response.")
+            val payload = root["pet"] as? Map<*, *> ?: throw IllegalStateException("The hatch service did not return your companion.")
+            val creatureId = (payload["creatureId"] as? Number)?.toLong()
+                ?: throw IllegalStateException("The hatch result is missing its creature ID.")
+            val species = CreatureCatalog.getById(creatureId.toInt())
+            Result.success(OwnedPet(
+                id = payload["id"] as? String ?: "",
+                userId = uid,
+                creatureId = creatureId,
+                speciesName = species.name,
+                nickname = payload["nickname"] as? String ?: cleanNick.ifBlank { species.name },
+                category = species.category.name,
+                rarity = payload["rarity"] as? String ?: species.rarity.name,
+                stage = payload["stage"] as? String ?: PetStage.BABY.name,
+                stars = (payload["stars"] as? Number)?.toLong() ?: 1L,
+                hp = (payload["hp"] as? Number)?.toLong() ?: 100L,
+                energy = (payload["energy"] as? Number)?.toLong() ?: 100L,
+                power = (payload["power"] as? Number)?.toLong() ?: species.basePower.toLong(),
+                defence = (payload["defence"] as? Number)?.toLong() ?: species.baseDefence.toLong(),
+                xp = (payload["xp"] as? Number)?.toLong() ?: 0L,
+                activeCompanion = payload["activeCompanion"] as? Boolean ?: false,
+                abilityName = species.signatureAbility
+            ))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun switchActivePet(allPets: List<OwnedPet>, targetPet: OwnedPet): Result<Unit> {
         if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
 
