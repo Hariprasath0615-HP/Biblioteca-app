@@ -844,67 +844,61 @@ suspend fun joinBookWaitlist(
     
 suspend fun tapEgg(user: UserAccount): Result<String> {
     if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Pet ownership is reserved for Students and God."))
-
     val uid = requireUserId()
     val today = todayIso()
     val userRef = db.collection("users").document(uid)
-
+    val godSession = isVerifiedGodSession()
     return try {
         db.runTransaction { transaction ->
             val snapshot = transaction.get(userRef)
+            if (!snapshot.exists()) throw IllegalStateException("User account not found.")
 
-            if (!snapshot.exists()) {
-                throw IllegalStateException("User account not found.")
-            }
-
-            val eggHatched = snapshot.getBoolean("eggHatched") ?: false
-            val totalTaps = snapshot.getLong("eggTapCount") ?: 0L
-            val previousDay = snapshot.getString("lastEggTapDay") ?: ""
-            val previousDailyTaps =
-                snapshot.getLong("dailyEggTapCount") ?: 0L
-            val eggTapDays = snapshot.getLong("eggTapDays") ?: 0L
-
-            if (eggHatched) {
-                throw IllegalStateException(
-                    "Your initial egg has already hatched!"
-                )
-            }
-
-            val godSession = isVerifiedGodSession()
-            if (totalTaps >= 140L && !godSession) {
-                throw IllegalStateException(
-                    "Your egg has reached 140 taps and is ready to hatch!"
-                )
-            }
-
-            val currentTodayTaps =
-                if (previousDay == today) previousDailyTaps else 0L
-
-            if (currentTodayTaps >= 20L && !godSession) {
-                throw IllegalStateException(
-                    "Daily tap limit reached (20 / 20 today). Come back tomorrow!"
-                )
-            }
-
-            val newTodayTaps = currentTodayTaps + 1L
-            val newTotalTaps = totalTaps + 1L
-            val newTapDays =
-                if (previousDay == today) eggTapDays else eggTapDays + 1L
-
-            transaction.update(
-                userRef,
-                mapOf(
+            val activeHatchEggId = snapshot.getString("activeHatchEggId").orEmpty()
+            if (activeHatchEggId.isNotBlank()) {
+                val total = snapshot.getLong("activeHatchTapCount") ?: 0L
+                val previousDay = snapshot.getString("activeHatchTapDay").orEmpty()
+                val previousDaily = snapshot.getLong("activeHatchDailyTapCount") ?: 0L
+                val boosters = snapshot.getLong("activeHatchBoosters") ?: 0L
+                val required = maxOf(60L, 140L - boosters.coerceIn(0L, 4L) * 20L)
+                if (total >= required) throw IllegalStateException("Your egg is ready to hatch!")
+                val todayCount = if (previousDay == today) previousDaily else 0L
+                if (todayCount >= 20L && !godSession) {
+                    throw IllegalStateException("Daily tap limit reached (20 / 20 today). Come back tomorrow!")
+                }
+                val newTotal = total + 1L
+                val newDaily = todayCount + 1L
+                transaction.update(userRef, mapOf(
+                    "activeHatchTapCount" to newTotal,
+                    "activeHatchDailyTapCount" to newDaily,
+                    "activeHatchTapDay" to today,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+                "Nest tap $newTotal / $required recorded! ($newDaily / 20 today)"
+            } else {
+                val eggHatched = snapshot.getBoolean("eggHatched") ?: false
+                val totalTaps = snapshot.getLong("eggTapCount") ?: 0L
+                val previousDay = snapshot.getString("lastEggTapDay") ?: ""
+                val previousDailyTaps = snapshot.getLong("dailyEggTapCount") ?: 0L
+                val eggTapDays = snapshot.getLong("eggTapDays") ?: 0L
+                if (eggHatched) throw IllegalStateException("Place a purchased egg in the nest from your Vault before tapping.")
+                if (totalTaps >= 140L && !godSession) throw IllegalStateException("Your initial egg is ready to hatch!")
+                val currentTodayTaps = if (previousDay == today) previousDailyTaps else 0L
+                if (currentTodayTaps >= 20L && !godSession) {
+                    throw IllegalStateException("Daily tap limit reached (20 / 20 today). Come back tomorrow!")
+                }
+                val newTodayTaps = currentTodayTaps + 1L
+                val newTotalTaps = totalTaps + 1L
+                val newTapDays = if (previousDay == today) eggTapDays else eggTapDays + 1L
+                transaction.update(userRef, mapOf(
                     "eggTapCount" to newTotalTaps,
                     "dailyEggTapCount" to newTodayTaps,
                     "eggTapDays" to newTapDays,
                     "lastEggTapDay" to today,
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-
-            "Tap $newTotalTaps / 140 recorded! ($newTodayTaps / 20 today)"
+                ))
+                "Tap $newTotalTaps / 140 recorded! ($newTodayTaps / 20 today)"
+            }
         }.await().let { Result.success(it) }
-
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -914,8 +908,7 @@ suspend fun tapEgg(user: UserAccount): Result<String> {
 }
 
 
-
-    suspend fun logVerifiedReadingSession(user: UserAccount, activePet: OwnedPet?): Result<String> {
+suspend fun logVerifiedReadingSession(user: UserAccount, activePet: OwnedPet?): Result<String> {
         if (!ensureStudentOrGodPetAccess(requireUserId())) return Result.failure(SecurityException("Game reading rewards are reserved for Students and God."))
 
         val uid = requireUserId()
