@@ -238,13 +238,13 @@ service cloud.firestore {
     match /admins/{userId} {
       allow get: if isOwner(userId) || isLibrarian() || isAdmin();
       allow list: if isLibrarian() || isAdmin();
-      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+      allow create, update, delete: if (isGod() || isAdmin()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
     }
 
     match /librarians/{userId} {
       allow get: if isOwner(userId) || isLibrarian() || isAdmin();
       allow list: if isLibrarian() || isAdmin();
-      allow create, update, delete: if (isGod() || isAdmin() || isLibrarian()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
+      allow create, update, delete: if (isGod() || isAdmin()) && isValidId(userId) && !exists(/databases/$(database)/documents/god_accounts/$(userId));
     }
 
     // --- SECRET GOD AUDIT LOGS (Hidden from Admin & Normal Users) ---
