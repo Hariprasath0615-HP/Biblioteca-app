@@ -47,8 +47,70 @@ async function seedRoles() {
     await db.collection("librarians").doc(LIBRARIAN_UID).set({ active: true });
     await db.collection("admins").doc(ADMIN_UID).set({ active: true });
     await db.collection("god_accounts").doc(GOD_UID).set({ active: true });
+    await db.collection("users").doc(STUDENT_UID).set({ role: "STUDENT" });
+    await db.collection("users").doc(OTHER_UID).set({ role: "STUDENT" });
+    await db.collection("users").doc(LIBRARIAN_UID).set({ role: "LIBRARIAN" });
+    await db.collection("users").doc(ADMIN_UID).set({ role: "ADMIN" });
+    await db.collection("users").doc(GOD_UID).set({ role: "GOD" });
   });
 }
+
+test("Store access is Student/God only and store catalogue management is God-only", async () => {
+  await seedRoles();
+  const studentDb = testEnv.authenticatedContext(STUDENT_UID, { email: "alice@college.edu", email_verified: true }).firestore();
+  const librarianDb = testEnv.authenticatedContext(LIBRARIAN_UID, { email: "lib@college.edu", email_verified: true }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: "admin@college.edu", email_verified: true }).firestore();
+  const godDb = testEnv.authenticatedContext(GOD_UID, { email: "hariprasath0615@gmail.com", email_verified: true }).firestore();
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("store_items").doc("food_normal").set({
+      name: "Starberry Biscuits", stock: 10, enabled: true
+    });
+  });
+
+  await assertSucceeds(studentDb.collection("store_items").get());
+  await assertSucceeds(studentDb.collection("store_items").doc("food_normal").update({
+    stock: 9, updatedAt: new Date(Date.now() - 500)
+  }));
+  await assertFails(studentDb.collection("store_items").doc("food_normal").update({ name: "Student Edited" }));
+  await assertFails(studentDb.collection("store_items").doc("student_created").set({ name: "No" }));
+  await assertFails(studentDb.collection("store_items").doc("food_normal").delete());
+
+  await assertFails(librarianDb.collection("store_items").get());
+  await assertFails(adminDb.collection("store_items").get());
+  await assertFails(librarianDb.collection("store_items").doc("food_normal").update({ stock: 8 }));
+  await assertFails(adminDb.collection("store_items").doc("food_normal").delete());
+
+  await assertSucceeds(godDb.collection("store_items").doc("food_normal").update({ name: "God Edited" }));
+  await assertSucceeds(godDb.collection("store_items").doc("god_created").set({ name: "God Item" }));
+  await assertSucceeds(godDb.collection("store_items").doc("god_created").delete());
+});
+
+test("Only Students and God can read or create pets", async () => {
+  await seedRoles();
+  const studentDb = testEnv.authenticatedContext(STUDENT_UID, { email: "alice@college.edu", email_verified: true }).firestore();
+  const librarianDb = testEnv.authenticatedContext(LIBRARIAN_UID, { email: "lib@college.edu", email_verified: true }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: "admin@college.edu", email_verified: true }).firestore();
+  const godDb = testEnv.authenticatedContext(GOD_UID, { email: "hariprasath0615@gmail.com", email_verified: true }).firestore();
+  const now = new Date(Date.now() - 2000);
+  const starterPet = {
+    userId: STUDENT_UID, creatureId: 1, speciesName: "Lumipuff", nickname: "Pip",
+    rarity: "COMMON", stage: "BABY", stars: 1, hp: 100, power: 12, defence: 10,
+    xp: 0, activeCompanion: true, createdAt: now, updatedAt: now
+  };
+  await assertSucceeds(studentDb.collection("users").doc(STUDENT_UID).collection("pets").doc("starter_pet").set(starterPet));
+  await assertFails(librarianDb.collection("users").doc(LIBRARIAN_UID).collection("pets").get());
+  await assertFails(adminDb.collection("users").doc(ADMIN_UID).collection("pets").get());
+  await assertFails(librarianDb.collection("users").doc(LIBRARIAN_UID).collection("pets").doc("starter_pet").set({
+    ...starterPet, userId: LIBRARIAN_UID
+  }));
+  await assertFails(adminDb.collection("users").doc(ADMIN_UID).collection("pets").doc("starter_pet").set({
+    ...starterPet, userId: ADMIN_UID
+  }));
+  await assertSucceeds(godDb.collection("users").doc(GOD_UID).collection("pets").doc("god_pet").set({
+    ...starterPet, userId: GOD_UID
+  }));
+});
 
 test("Unauthenticated users are denied across collections", async () => {
   const db = testEnv.unauthenticatedContext().firestore();
