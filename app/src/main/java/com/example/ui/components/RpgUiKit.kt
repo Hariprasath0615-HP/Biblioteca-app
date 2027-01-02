@@ -55,7 +55,20 @@ fun RpgCard(
             )
         )
     ) {
-        Column(modifier = Modifier.padding(18.dp), content = content)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            containerColor.copy(alpha = 0.98f),
+                            containerColor.copy(alpha = 0.90f)
+                        )
+                    )
+                )
+                .padding(18.dp),
+            content = content
+        )
     }
 }
 
