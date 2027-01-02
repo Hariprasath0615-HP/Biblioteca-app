@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BiblioticaArenaAndGodRepo
 import com.example.data.BiblioticaRepository
+import com.example.data.ThemePrefs
 import com.example.model.*
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -16,14 +17,20 @@ import kotlinx.coroutines.launch
 class BiblioticaViewModel(
     val repo: BiblioticaRepository,
     val arenaRepo: BiblioticaArenaAndGodRepo,
-    val currentUserId: String
+    val currentUserId: String,
+    private val themePrefs: ThemePrefs
 ) : ViewModel() {
 
     private val _bannerMessage = MutableStateFlow<Pair<Boolean, String>?>(null)
     val bannerMessage: StateFlow<Pair<Boolean, String>?> = _bannerMessage.asStateFlow()
 
-    private val _favouriteCreatures = MutableStateFlow<Set<Int>>(setOf(1, 7, 25))
-    val favouriteCreatures: StateFlow<Set<Int>> = _favouriteCreatures.asStateFlow()
+    val favouriteCreatures: StateFlow<Set<Int>> = themePrefs.favouriteCreaturesFlow(currentUserId)
+        .catch { err ->
+            if (err is CancellationException) throw err
+            Log.w(TAG, "Unable to load saved creature favourites", err)
+            emit(setOf(1, 7, 25))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), setOf(1, 7, 25))
 
     val isVerifiedGod: StateFlow<Boolean> = repo.observeIsGodAccount(currentUserId)
         .catch { err ->
@@ -159,8 +166,13 @@ class BiblioticaViewModel(
 
     fun toggleFavouriteCreature(id: Int) {
         if (id <= 0) return
-        _favouriteCreatures.update { current ->
-            if (id in current) current - id else current + id
+        viewModelScope.launch {
+            runCatching { themePrefs.toggleFavouriteCreature(currentUserId, id) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Log.w(TAG, "Unable to save creature favourite", error)
+                    showBanner(false, "Could not save this favourite. Please try again.")
+                }
         }
     }
 
