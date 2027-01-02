@@ -332,7 +332,7 @@ service cloud.firestore {
                           incoming().role == existing().role &&
                           existing().email != 'hariprasath0615@gmail.com' &&
                           !exists(/databases/$(database)/documents/god_accounts/$(userId)) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'housePoints', 'lastBookIssuedAt', 'updatedAt']))
+                          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'houseId', 'activeBorrowCount', 'completedBorrowCycles', 'consecOnTimeReturns', 'fineDueInr', 'finePaidInr', 'housePoints', 'inventory', 'silverCoins', 'hasInitialEgg', 'lastBookIssuedAt', 'updatedAt']))
                        );
 
       allow delete: if isValidId(userId) && isGod();
