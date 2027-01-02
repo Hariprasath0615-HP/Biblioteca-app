@@ -79,8 +79,8 @@ fun AcademyWorldScreen(
     ) {
         item {
             Box(
-                modifier = Modifier.fillMaxWidth().height(238.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                modifier = Modifier.fillMaxWidth().height(282.dp)
+                    .clip(RoundedCornerShape(30.dp))
             ) {
                 Image(
                     painter = painterResource(R.drawable.img_academy_world),
@@ -91,12 +91,43 @@ fun AcademyWorldScreen(
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
-                            listOf(Color(0x22120B28), Color(0x5520183D), Color(0xEE171126))
+                            listOf(Color(0x22120B28), Color(0x4420183D), Color(0xEE171126))
                         )
                     )
                 )
+                Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
+                    color = Color(0xCC211832),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.7f))
+                ) {
+                    Text(
+                        "●  REALM ONLINE",
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                        color = Color(0xFFB8F2C5),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                if (activePet != null) {
+                    val heroSpecies = CreatureCatalog.getById(activePet.creatureId.toInt())
+                    MonsterIllustration(
+                        species = heroSpecies,
+                        stage = activePet.stageEnum(),
+                        stars = activePet.stars.toInt(),
+                        condition = activePet.conditionEnum(),
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = 18.dp, end = 12.dp).size(142.dp)
+                    )
+                } else {
+                    MessengerAnimalIllustration(
+                        MessengerAnimal.BABY_DRAGON,
+                        sizeDp = 132.dp,
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = 20.dp, end = 10.dp)
+                    )
+                }
                 Column(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(18.dp)
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, bottom = 18.dp)
                 ) {
                     Surface(
                         color = Color(0xCC2B2147),
@@ -104,22 +135,24 @@ fun AcademyWorldScreen(
                         border = BorderStroke(1.dp, MutedGold.copy(alpha = 0.75f))
                     ) {
                         Text(
-                            "✦  REALM HUB  ✦",
+                            "✦  YOUR ADVENTURE  ✦",
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             color = MutedGold,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
                     Text(
-                        "Welcome to your world",
+                        "Welcome back, ${user.displayName}",
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "Explore realms. Raise companions. Write your legend.",
+                        "Your realms are waiting. Let the adventure continue.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFE8DDFB)
                     )
