@@ -630,38 +630,75 @@ class BiblioticaRepository(
     }
 
     // --- EGG HATCHING (TAPPING ONLY: MAX 20/DAY, HATCHES AT 140 TAPS) ---
-    suspend fun tapEgg(user: UserAccount): Result<String> {
-        val uid = requireUserId()
-        if (user.eggHatched) return Result.failure(IllegalStateException("Your initial egg has already hatched!"))
-        if (user.eggTapCount >= 140L) {
-            return Result.failure(IllegalStateException("Your egg has reached 140 taps and is ready to hatch!"))
-        }
-        val today = todayIso()
-        val currentTodayTaps = if (user.lastEggTapDay == today) user.dailyEggTapCount else 0L
-        if (currentTodayTaps >= 20L) {
-            return Result.failure(IllegalStateException("Daily tap limit reached (20 / 20 today). Come back tomorrow!"))
-        }
-        val newTodayTaps = currentTodayTaps + 1L
-        val newTapCount = user.eggTapCount + 1L
-        val newTapDays = if (user.lastEggTapDay == today) user.eggTapDays else user.eggTapDays + 1L
-        return try {
-            db.collection("users").document(uid).update(
+    
+suspend fun tapEgg(user: UserAccount): Result<String> {
+    val uid = requireUserId()
+    val today = todayIso()
+    val userRef = db.collection("users").document(uid)
+
+    return try {
+        db.runTransaction { transaction ->
+            val snapshot = transaction.get(userRef)
+
+            if (!snapshot.exists()) {
+                throw IllegalStateException("User account not found.")
+            }
+
+            val eggHatched = snapshot.getBoolean("eggHatched") ?: false
+            val totalTaps = snapshot.getLong("eggTapCount") ?: 0L
+            val previousDay = snapshot.getString("lastEggTapDay") ?: ""
+            val previousDailyTaps =
+                snapshot.getLong("dailyEggTapCount") ?: 0L
+            val eggTapDays = snapshot.getLong("eggTapDays") ?: 0L
+
+            if (eggHatched) {
+                throw IllegalStateException(
+                    "Your initial egg has already hatched!"
+                )
+            }
+
+            if (totalTaps >= 140L) {
+                throw IllegalStateException(
+                    "Your egg has reached 140 taps and is ready to hatch!"
+                )
+            }
+
+            val currentTodayTaps =
+                if (previousDay == today) previousDailyTaps else 0L
+
+            if (currentTodayTaps >= 20L) {
+                throw IllegalStateException(
+                    "Daily tap limit reached (20 / 20 today). Come back tomorrow!"
+                )
+            }
+
+            val newTodayTaps = currentTodayTaps + 1L
+            val newTotalTaps = totalTaps + 1L
+            val newTapDays =
+                if (previousDay == today) eggTapDays else eggTapDays + 1L
+
+            transaction.update(
+                userRef,
                 mapOf(
-                    "eggTapCount" to newTapCount,
+                    "eggTapCount" to newTotalTaps,
                     "dailyEggTapCount" to newTodayTaps,
                     "eggTapDays" to newTapDays,
                     "lastEggTapDay" to today,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-            ).await()
-            Result.success("Tap $newTapCount / 140 recorded! ($newTodayTaps / 20 today)")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, "users/$uid")
-            Result.failure(e)
-        }
+            )
+
+            "Tap $newTotalTaps / 140 recorded! ($newTodayTaps / 20 today)"
+        }.await().let { Result.success(it) }
+
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.UPDATE, "users/$uid")
+        Result.failure(e)
     }
+}
+
 
     suspend fun logVerifiedReadingSession(user: UserAccount, activePet: OwnedPet?): Result<String> {
         val uid = requireUserId()
