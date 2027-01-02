@@ -345,7 +345,7 @@ fun GodSecretDashboardScreen(
 
                 GodSection.PET_DICT -> {
                     val sampleLegendary = (1030..1050).map { CreatureCatalog.getById(it) }
-                    item { Text("Legendary Vault Preview (IDs 1030-1050 of 1,050)", style = MaterialTheme.typography.titleMedium) }
+                    item { Text("Mythic Creature Gallery (IDs 1031-1050)", style = MaterialTheme.typography.titleMedium) }
                     items(sampleLegendary, key = { it.id }) { sp ->
                         RpgCard(modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
