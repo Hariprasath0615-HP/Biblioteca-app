@@ -23,7 +23,8 @@ class ThemePrefs(private val context: Context) {
 
     suspend fun toggleFavouriteCreature(userId: String, creatureId: Int) {
         if (creatureId <= 0) return
-        val key = stringSetPreferencesKey("favourite_creatures_${userId.hashCode().toUInt().toString(16)}")
+        // Use the same account-scoped key for reads and writes.
+        val key = stringSetPreferencesKey("favourite_creatures_$userId")
         context.biblioticaDataStore.edit { preferences ->
             val current = preferences[key] ?: setOf("1", "7", "25")
             preferences[key] = if (creatureId.toString() in current) current - creatureId.toString() else current + creatureId.toString()
