@@ -96,6 +96,14 @@ service cloud.firestore {
              data.get('eggTapCount', 0) is int && data.get('eggTapCount', 0) >= 0 && (isGod() || data.get('eggTapCount', 0) <= 1000) &&
              data.get('dailyEggTapCount', 0) is int && data.get('dailyEggTapCount', 0) >= 0 && (isGod() || data.get('dailyEggTapCount', 0) <= 20) &&
              data.get('eggReadingDays', 0) is int && data.get('eggReadingDays', 0) >= 0 && data.get('eggReadingDays', 0) <= 30 &&
+             data.get('activeHatchEggId', '') is string && data.get('activeHatchEggId', '').size() <= 32 &&
+             data.get('activeHatchRarity', '') is string && data.get('activeHatchRarity', '') in ['', 'COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'] &&
+             data.get('activeHatchCreatureId', 0) is int && data.get('activeHatchCreatureId', 0) >= 0 && data.get('activeHatchCreatureId', 0) <= 1050 &&
+             data.get('activeHatchTapCount', 0) is int && data.get('activeHatchTapCount', 0) >= 0 && data.get('activeHatchTapCount', 0) <= 140 &&
+             data.get('activeHatchDailyTapCount', 0) is int && data.get('activeHatchDailyTapCount', 0) >= 0 && data.get('activeHatchDailyTapCount', 0) <= 20 &&
+             data.get('activeHatchTapDay', '') is string && data.get('activeHatchTapDay', '').size() <= 10 &&
+             data.get('activeHatchBoosters', 0) is int && data.get('activeHatchBoosters', 0) >= 0 && data.get('activeHatchBoosters', 0) <= 4 &&
+             data.get('defeatedBossIds', []) is list && data.get('defeatedBossIds', []).size() <= 160 &&
              isValidTimestamp(data.updatedAt);
     }
 
@@ -317,6 +325,8 @@ service cloud.firestore {
                               'eggReadingDays', 'lastReadingDay', 'dailyStreak', 'lastDailyClaimDay',
                               'sparringWins', 'sparringLosses', 'sparringRating', 'dailySparCount', 'lastSparDay',
                               'dungeonVictories', 'housePoints', 'avatarId', 'avatarFrame', 'activeBorrowCount',
+                              'activeHatchEggId', 'activeHatchRarity', 'activeHatchCreatureId', 'activeHatchTapCount',
+                              'activeHatchDailyTapCount', 'activeHatchTapDay', 'activeHatchBoosters', 'defeatedBossIds',
                               'fineDueInr', 'finePaidInr', 'updatedAt'
                             ])) ||
                            (existing().role in ['STAFF', 'LIBRARIAN', 'ADMIN'] &&
@@ -485,7 +495,65 @@ service cloud.firestore {
         isGod() ||
         (isStudentOwner(request.auth.uid) &&
          existing().get('effectType', '') is string &&
-         existing().get('effectType', '').matches('^EGG_.*') &&
+         existing().get('effectType', '').matches('^(EGG|CHEST)_(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY)$|^HATCH_BOOSTER         incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
+         incoming().stock is int && incoming().stock >= 0 &&
+         incoming().stock < existing().stock)
+      );
+    }
+
+    match /app_config/{configId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin() || isGod();
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isLibrarian() || isAdmin() || isGod();
+      allow create: if isValidId(logId) && (isLibrarian() || isAdmin() || isGod());
+      allow update, delete: if false;
+    }
+
+    // --- SPARRING ARENA & COOPERATIVE DUNGEONS ---
+    match /sparring_matches/{matchId} {
+      allow get, list: if isGod() || (isStudentOwner(request.auth.uid) && request.auth.uid in existing().memberUids);
+      allow create: if isValidId(matchId) && isStudentOwner(request.auth.uid) && isValidSparringMatch(incoming()) &&
+                       incoming().challengerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'INVITED';
+      allow update: if isValidId(matchId) && isValidSparringMatch(incoming()) && (
+        isGod() ||
+        (isStudentOwner(request.auth.uid) &&
+         request.auth.uid in existing().memberUids &&
+         existing().status in ['INVITED', 'ACTIVE'] &&
+         incoming().challengerUid == existing().challengerUid &&
+         incoming().opponentUid == existing().opponentUid &&
+         incoming().createdAt == existing().createdAt)
+      );
+      allow delete: if isValidId(matchId) && isGod();
+    }
+
+    match /dungeon_rooms/{roomId} {
+      allow get, list: if isGod() || isStudentOwner(request.auth.uid);
+      allow create: if isValidId(roomId) && isStudentOwner(request.auth.uid) && isValidDungeonRoom(incoming()) &&
+                       incoming().hostUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'WAITING';
+      allow update: if isValidId(roomId) && isValidDungeonRoom(incoming()) && (
+        isGod() ||
+        (isStudentOwner(request.auth.uid) &&
+         incoming().hostUid == existing().hostUid &&
+         incoming().createdAt == existing().createdAt &&
+         (
+           existing().status in ['WAITING', 'IN_BATTLE'] ||
+           (existing().status in ['VICTORY', 'DEFEAT'] &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rewardClaimedUids', 'updatedAt']))
+         ))
+      );
+      allow delete: if isValidId(roomId) && isGod();
+    }
+  }
+}
+) &&
          incoming().get('effectType', '') == existing().get('effectType', '') &&
          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) &&
          incoming().stock is int && incoming().stock >= 0 &&
