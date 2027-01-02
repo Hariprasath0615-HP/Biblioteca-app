@@ -208,12 +208,26 @@ private fun AuthenticatedBiblioticaShell(
         UiState.Loading -> {
             Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
                 Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 82.dp)
-                        Spacer(Modifier.height(14.dp))
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(10.dp))
-                        Text("Opening Academy Gates...", style = MaterialTheme.typography.titleMedium)
+                    RpgAmbientBackdrop(Modifier.matchParentSize())
+                    RpgCard(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+                        containerColor = Color(0xEE241A3A),
+                        borderColor = MutedGold.copy(alpha = 0.72f)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("BIBLIOTICA", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Black)
+                            Text("THE ACADEMY IS AWAKENING", style = MaterialTheme.typography.labelSmall, color = MutedGold, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(12.dp))
+                            MessengerAnimalIllustration(MessengerAnimal.OWL, sizeDp = 118.dp)
+                            Spacer(Modifier.height(12.dp))
+                            CircularProgressIndicator(color = MutedGold, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.height(12.dp))
+                            Text("Opening the academy gates…", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            Text("Preparing your companions and realms", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD9D0EE))
+                        }
                     }
                 }
             }
@@ -249,12 +263,23 @@ private fun AuthenticatedBiblioticaShell(
                     }
                     Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { pad ->
                         Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 82.dp)
-                                Spacer(Modifier.height(14.dp))
-                                CircularProgressIndicator()
-                                Spacer(Modifier.height(10.dp))
-                                Text("Preparing Your Academy Account...", style = MaterialTheme.typography.titleMedium)
+                            RpgAmbientBackdrop(Modifier.matchParentSize())
+                            RpgCard(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+                                containerColor = Color(0xEE241A3A),
+                                borderColor = MutedGold.copy(alpha = 0.72f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("BIBLIOTICA", style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Black)
+                                    MessengerAnimalIllustration(MessengerAnimal.BABY_DRAGON, sizeDp = 118.dp)
+                                    CircularProgressIndicator(color = MutedGold, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Preparing your academy account…", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                    Text("Your adventure is almost ready", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD9D0EE))
+                                }
                             }
                         }
                     }
