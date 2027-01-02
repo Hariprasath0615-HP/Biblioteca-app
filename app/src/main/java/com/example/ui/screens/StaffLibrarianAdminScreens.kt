@@ -45,7 +45,13 @@ fun StaffLibrarianAdminScreen(
     var annBody by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
 
-    val pendingUsers = remember(allUsers) { allUsers.filter { it.approvalStatus == ApprovalStatus.PENDING.name } }
+    val pendingUsers = remember(allUsers) {
+        allUsers.filter { user ->
+            user.approvalStatus == ApprovalStatus.PENDING.name &&
+                user.roleEnum() in setOf(UserRole.STUDENT, UserRole.STAFF) &&
+                !user.email.equals("hariprasath0615@gmail.com", ignoreCase = true)
+        }
+    }
     val finedUsers = remember(allUsers) { allUsers.filter { it.fineDueInr > 0L } }
 
     LazyColumn(
