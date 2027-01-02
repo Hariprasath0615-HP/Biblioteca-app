@@ -403,20 +403,20 @@ test("All non-God users register as PENDING STUDENT; Librarians verify and assig
     })
   );
 
-  // Student can tap up to 20 times/day, blocked at 21
-  await assertSucceeds(
+  // Hatch progress is server-owned; clients must call the authenticated recordEggTap function.
+  await assertFails(
     studentDb.collection("users").doc(studentUid).update({
-      eggTapCount: 20,
-      dailyEggTapCount: 20,
+      eggTapCount: 1,
+      dailyEggTapCount: 1,
       lastEggTapDay: "2026-12-16",
       updatedAt: new Date(Date.now() - 1000),
     })
   );
   await assertFails(
     studentDb.collection("users").doc(studentUid).update({
-      eggTapCount: 21,
-      dailyEggTapCount: 21,
-      lastEggTapDay: "2026-12-16",
+      activeHatchTapCount: 140,
+      activeHatchDailyTapCount: 20,
+      activeHatchTapDay: "2026-12-16",
       updatedAt: new Date(Date.now() - 500),
     })
   );
