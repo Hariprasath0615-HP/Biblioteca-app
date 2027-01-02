@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +51,18 @@ fun StoreAndVaultScreen(
         return
     }
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Market, 1 = Gems Exchange, 2 = Treasure Vault
+    var openingChestId by remember { mutableStateOf<String?>(null) }
+    val chestReveal by animateFloatAsState(
+        targetValue = if (openingChestId == null) 0f else 1f,
+        animationSpec = tween(durationMillis = 720),
+        label = "treasure_chest_reveal"
+    )
+    LaunchedEffect(openingChestId) {
+        if (openingChestId != null) {
+            kotlinx.coroutines.delay(2100)
+            openingChestId = null
+        }
+    }
     var selectedCategory by remember { mutableStateOf("All") }
     val categories = remember(storeItems) {
         listOf("All") + storeItems
@@ -360,7 +376,7 @@ fun StoreAndVaultScreen(
                                         text = "Open Chest",
                                         icon = Icons.Filled.CardGiftcard,
                                         containerColor = MutedGold,
-                                        onClick = { onOpenRarityChest(itemId) },
+                                        onClick = { openingChestId = itemId; onOpenRarityChest(itemId) },
                                         enabled = isVerifiedGod || qty > 0L,
                                         testTag = "vault_open_$itemId"
                                     )
@@ -396,6 +412,56 @@ fun StoreAndVaultScreen(
         }
     }
 }
+
+
+    openingChestId?.let { chestId ->
+        val rarityKey = chestId.substringAfter("chest_", "").substringBefore("_").uppercase()
+        val chestRarity = PetRarity.values().firstOrNull { it.name == rarityKey } ?: PetRarity.COMMON
+        Dialog(onDismissRequest = { openingChestId = null }) {
+            RpgCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = Color(0xFF211936),
+                borderColor = chestRarity.color
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("TREASURE UNSEALED", style = MaterialTheme.typography.labelLarge, color = MutedGold, fontWeight = FontWeight.Black)
+                    Text("A magical chest is opening…", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(190.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(176.dp).background(
+                                Brush.radialGradient(listOf(chestRarity.color.copy(alpha = 0.48f), Color.Transparent)),
+                                RoundedCornerShape(100)
+                            )
+                        )
+                        ChestRarityIllustration(
+                            rarity = chestRarity,
+                            modifier = Modifier.size(164.dp).graphicsLayer {
+                                val bounce = kotlin.math.sin(chestReveal * Math.PI).toFloat()
+                                scaleX = 0.78f + chestReveal * 0.22f + bounce * 0.12f
+                                scaleY = 0.78f + chestReveal * 0.22f + bounce * 0.12f
+                                rotationZ = (1f - chestReveal) * -8f
+                            }
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { chestReveal.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(0.82f),
+                        color = chestRarity.color,
+                        trackColor = Color.White.copy(alpha = 0.16f)
+                    )
+                    Text("Your reward will appear in the Treasure Vault.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f))
+                    TextButton(onClick = { openingChestId = null }) { Text("Close", color = MutedGold) }
+                }
+            }
+        }
+    }
 
 
 @Composable
