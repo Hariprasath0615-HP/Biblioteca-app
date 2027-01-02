@@ -326,7 +326,10 @@ fun RpgAmbientBackdrop(modifier: Modifier = Modifier) {
     val glow by transition.animateFloat(
         initialValue = 0.10f,
         targetValue = if (reducedMotion) 0.10f else 0.22f,
-        animationSpec = if (reducedMotion) snap() else infiniteRepeatable(tween(4200), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (reducedMotion) 1 else 4200),
+            repeatMode = RepeatMode.Reverse
+        ),
         label = "academy_glow"
     )
     val palette = MaterialTheme.colorScheme
