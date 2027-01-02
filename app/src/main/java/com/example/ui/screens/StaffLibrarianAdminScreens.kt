@@ -61,15 +61,13 @@ fun StaffLibrarianAdminScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            RpgCard(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Librarian & Admin Council Desk", style = MaterialTheme.typography.headlineSmall)
-                        Text("Role: ${currentUser.roleEnum().label} • Pending Verifications: ${pendingUsers.size}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(32.dp))
-                }
-            }
+            RpgPageHero(
+                eyebrow = "STAFF • LIBRARIAN • ADMIN",
+                title = "Council Command Desk",
+                subtitle = "${currentUser.roleEnum().label} access • ${pendingUsers.size} registrations awaiting review",
+                icon = Icons.Filled.AdminPanelSettings,
+                accent = MaterialTheme.colorScheme.secondary
+            )
         }
 
         item {
