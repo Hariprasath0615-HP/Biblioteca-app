@@ -70,6 +70,7 @@ fun AcademyWorldScreen(
     val houseRank = houses.indexOfFirst { it.id == user.houseId }.let { if (it >= 0) "#${it + 1}" else "-" }
     val activeBorrowed = myBorrows.count { it.status == BorrowStatus.ISSUED.name }
     val canClaimDaily = user.lastDailyClaimDay != java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    val canAccessGame = isVerifiedGod || user.roleEnum() == UserRole.STUDENT
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -133,8 +134,10 @@ fun AcademyWorldScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                CurrencyStrip(user = user)
+                if (canAccessGame) {
+                    Spacer(Modifier.height(10.dp))
+                    CurrencyStrip(user = user)
+                }
             }
         }
 
@@ -165,17 +168,19 @@ fun AcademyWorldScreen(
                     )
                     // Interactive Destination Pins layered over map
                     MapPinChip("Library", Icons.AutoMirrored.Filled.MenuBook, Modifier.align(Alignment.TopCenter).padding(top = 14.dp)) { onNavigate(AppDestination.LIBRARY) }
-                    MapPinChip("Sanctuary", Icons.Filled.Pets, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 12.dp)) { onNavigate(AppDestination.SANCTUARY) }
-                    MapPinChip("Market", Icons.Filled.Storefront, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { onNavigate(AppDestination.MARKET) }
-                    MapPinChip("Arena", Icons.Filled.SportsKabaddi, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { onNavigate(AppDestination.ARENA) }
-                    MapPinChip("Dungeon", Icons.Filled.Explore, Modifier.align(Alignment.BottomStart).padding(bottom = 16.dp, start = 12.dp)) { onNavigate(AppDestination.DUNGEONS) }
+                    if (canAccessGame) {
+                        MapPinChip("Sanctuary", Icons.Filled.Pets, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 12.dp)) { onNavigate(AppDestination.SANCTUARY) }
+                        MapPinChip("Market", Icons.Filled.Storefront, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { onNavigate(AppDestination.MARKET) }
+                        MapPinChip("Arena", Icons.Filled.SportsKabaddi, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { onNavigate(AppDestination.ARENA) }
+                        MapPinChip("Dungeon", Icons.Filled.Explore, Modifier.align(Alignment.BottomStart).padding(bottom = 16.dp, start = 12.dp)) { onNavigate(AppDestination.DUNGEONS) }
+                    }
                     MapPinChip("Messages", Icons.Filled.MarkunreadMailbox, Modifier.align(Alignment.TopStart).padding(top = 18.dp, start = 12.dp), badge = unreadCount + pendingGiftCount) { onNavigate(AppDestination.MESSAGES) }
                 }
             }
         }
 
-        // Active Pet + Daily Blessing Row
-        item {
+        // Game companion and game rewards are exclusive to Students and God.
+        if (canAccessGame) item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RpgCard(
                     modifier = Modifier.weight(1.15f).clickable { onNavigate(AppDestination.SANCTUARY) }
@@ -254,17 +259,19 @@ fun AcademyWorldScreen(
         item {
             Text("Quick Destinations", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            val destinations = listOf(
-                Triple(AppDestination.LIBRARY, "Books & Fines", PowderBlue),
-                Triple(AppDestination.SANCTUARY, "Pets & Egg", SageGreen),
-                Triple(AppDestination.ALBUM, "1,050+ Album", LavenderMist),
-                Triple(AppDestination.MARKET, "Store & Vault", SoftGoldBg),
-                Triple(AppDestination.ARENA, "Pet Sparring", BlushPink),
-                Triple(AppDestination.DUNGEONS, "Co-op Raids", LavenderMist),
-                Triple(AppDestination.HOUSES, "House Hall", SageGreen),
-                Triple(AppDestination.CALENDAR, "Observatory", PowderBlue),
-                Triple(AppDestination.MESSAGES, "Inbox (${unreadCount + pendingGiftCount})", BlushPink)
-            )
+            val destinations = buildList {
+                add(Triple(AppDestination.LIBRARY, "Books & Fines", PowderBlue))
+                if (canAccessGame) {
+                    add(Triple(AppDestination.SANCTUARY, "Pets & Egg", SageGreen))
+                    add(Triple(AppDestination.ALBUM, "1,050+ Album", LavenderMist))
+                    add(Triple(AppDestination.MARKET, "Store & Vault", SoftGoldBg))
+                    add(Triple(AppDestination.ARENA, "Pet Sparring", BlushPink))
+                    add(Triple(AppDestination.DUNGEONS, "Co-op Raids", LavenderMist))
+                }
+                add(Triple(AppDestination.HOUSES, "House Hall", SageGreen))
+                add(Triple(AppDestination.CALENDAR, "Observatory", PowderBlue))
+                add(Triple(AppDestination.MESSAGES, "Inbox (${unreadCount + pendingGiftCount})", BlushPink))
+            }
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val columns = if (maxWidth < 360.dp) 2 else 3
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
