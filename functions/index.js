@@ -266,7 +266,13 @@ exports.openRarityChest = onCall({ region: "us-central1", enforceAppCheck: false
         if (owned === 1) delete inventory[chestId];
         else inventory[chestId] = owned - 1;
       }
-      inventory[eggId] = Number(inventory[eggId] || 0) + 1;
+      if (isGod) {
+        // God already has an inexhaustible egg supply. Do not coerce Long.MAX_VALUE
+        // through JavaScript Number arithmetic, which can lose integer precision.
+        if (!inventory[eggId]) inventory[eggId] = Number.MAX_SAFE_INTEGER;
+      } else {
+        inventory[eggId] = Number(inventory[eggId] || 0) + 1;
+      }
       tx.update(userRef, { inventory, updatedAt: FieldValue.serverTimestamp() });
       return { eggId, rarity: tier, name: chestSnap.get("name") || "Creature Chest" };
     });
