@@ -30,7 +30,8 @@ import com.example.ui.theme.Parchment
 fun CreatureAlbumScreen(
     ownedPets: List<OwnedPet>,
     favourites: Set<Int>,
-    onToggleFavourite: (Int) -> Unit
+    onToggleFavourite: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -39,9 +40,9 @@ fun CreatureAlbumScreen(
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Boss Codex (160)") })
         }
         if (selectedTab == 0) {
-            CreatureSpeciesCatalogue(ownedPets, favourites, onToggleFavourite)
+            CreatureSpeciesCatalogue(ownedPets, favourites, onToggleFavourite, modifier = Modifier.weight(1f))
         } else {
-            BossBestiaryCatalogue()
+            BossBestiaryCatalogue(modifier = Modifier.weight(1f))
         }
     }
 }
@@ -71,7 +72,7 @@ private fun CreatureSpeciesCatalogue(
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(14.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
@@ -237,7 +238,7 @@ private fun CreatureSpeciesCatalogue(
 }
 
 @Composable
-private fun BossBestiaryCatalogue() {
+private fun BossBestiaryCatalogue(modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
     var selectedRealm by remember { mutableStateOf<DungeonRealm?>(null) }
     var selectedTier by remember { mutableStateOf<BossTier?>(null) }
@@ -253,7 +254,7 @@ private fun BossBestiaryCatalogue() {
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 158.dp),
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(14.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
