@@ -39,8 +39,8 @@ fun MonsterIllustration(
 ) {
    val reducedMotion = LocalReducedMotion.current
 
-val (bobOffset, pulseAlpha) = if (reducedMotion) {
-    0f to 0.4f
+val (bobOffset, pulseAlpha, blinkFraction) = if (reducedMotion) {
+    Triple(0f, 0.4f, 1f)
 } else {
     val infiniteTransition = rememberInfiniteTransition(
         label = "pet_idle"
@@ -72,7 +72,23 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
         label = "aura"
     )
 
-    bob to pulse
+    val blink by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.08f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 3400
+                1f at 0
+                1f at 3100
+                0.08f at 3160
+                1f at 3230
+                1f at 3400
+            }
+        ),
+        label = "blink"
+    )
+
+    Triple(bob, pulse, blink)
 }
 
     val dy = if (reducedMotion) 0f else when (reaction) {
@@ -163,7 +179,7 @@ val (bobOffset, pulseAlpha) = if (reducedMotion) {
 
             // 5. Face (skip details for undiscovered silhouette, show cute ? glint instead)
             if (!isSilhouette) {
-                drawFace(species.eyeStyle, condition, reaction, cx, headCy, headR, accentColor, outline, strokeW)
+                drawFace(species.eyeStyle, condition, reaction, cx, headCy, headR, accentColor, outline, strokeW, blinkFraction)
                 drawSignatureDetails(species.id, cx, headCy, headR, bodyColor, bellyColor, accentColor, outline, strokeW)
                 if (hasAccessory) {
                     // Velvet Scholar Ribbon
@@ -538,7 +554,8 @@ private fun DrawScope.drawFace(
     headR: Float,
     accentColor: Color,
     outline: Color,
-    strokeW: Float
+    strokeW: Float,
+    blinkFraction: Float
 ) {
     val eyeDx = headR * 0.38f
     val eyeY = headCy - headR * 0.04f
@@ -562,10 +579,16 @@ private fun DrawScope.drawFace(
         drawLine(outline, Offset(cx + eyeDx - eyeR * 0.7f, eyeY + eyeR * 0.7f), Offset(cx + eyeDx + eyeR * 0.7f, eyeY - eyeR * 0.7f), strokeWidth = strokeW)
     } else {
         val pupilClr = if (eyeStyle == EyeStyle.GLOW_MYSTIC) accentColor else outline
-        drawCircle(pupilClr, radius = eyeR, center = Offset(cx - eyeDx, eyeY))
-        drawCircle(pupilClr, radius = eyeR, center = Offset(cx + eyeDx, eyeY))
-        drawCircle(Color.White, radius = eyeR * 0.42f, center = Offset(cx - eyeDx - eyeR * 0.25f, eyeY - eyeR * 0.25f))
-        drawCircle(Color.White, radius = eyeR * 0.42f, center = Offset(cx + eyeDx - eyeR * 0.25f, eyeY - eyeR * 0.25f))
+        if (blinkFraction < 0.22f) {
+            drawLine(outline, Offset(cx - eyeDx - eyeR, eyeY), Offset(cx - eyeDx + eyeR, eyeY), strokeWidth = strokeW * 1.25f, cap = StrokeCap.Round)
+            drawLine(outline, Offset(cx + eyeDx - eyeR, eyeY), Offset(cx + eyeDx + eyeR, eyeY), strokeWidth = strokeW * 1.25f, cap = StrokeCap.Round)
+        } else {
+            val eyeHeight = eyeR * 2f * blinkFraction.coerceIn(0.22f, 1f)
+            drawOval(pupilClr, Offset(cx - eyeDx - eyeR, eyeY - eyeHeight / 2f), Size(eyeR * 2f, eyeHeight))
+            drawOval(pupilClr, Offset(cx + eyeDx - eyeR, eyeY - eyeHeight / 2f), Size(eyeR * 2f, eyeHeight))
+            drawCircle(Color.White, radius = eyeR * 0.34f, center = Offset(cx - eyeDx - eyeR * 0.2f, eyeY - eyeHeight * 0.18f))
+            drawCircle(Color.White, radius = eyeR * 0.34f, center = Offset(cx + eyeDx - eyeR * 0.2f, eyeY - eyeHeight * 0.18f))
+        }
     }
 
     // Cute smile
